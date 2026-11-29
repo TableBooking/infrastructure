@@ -20,7 +20,7 @@ test('setup generates distinct secrets, preserves existing values and writes enc
     await writeFile(new URL('.env.example', url), example);
     const first = await prepareEnvironment(url);
     const original = await readFile(new URL('.env', url), 'utf8');
-    assert.equal(new Set(Object.values(first.users).map(user => user.password)).size, 5);
+    assert.equal(new Set(Object.values(first.users).map(user => user.password)).size, roles.length + 1);
     const second = await prepareEnvironment(url);
     assert.deepEqual(second, first);
     assert.equal(await readFile(new URL('.env', url), 'utf8'), original);
@@ -30,6 +30,13 @@ test('setup generates distinct secrets, preserves existing values and writes enc
       assert.equal(new URL(host.RABBITMQ_URL).hostname, '127.0.0.1');
       assert.equal(new URL(docker.RABBITMQ_URL).hostname, 'rabbitmq');
       assert.equal(host.RABBIT_RETRY_DELAY_MS, '5000');
+      if (['tracking', 'notification'].includes(role)) {
+        for (const generated of [host, docker]) {
+          assert.equal(generated.MQ_TOPOLOGY_MODE, 'shared');
+          assert.equal(generated.MQ_RETRY_DELAYS_MS, '5000,5000,5000');
+          assert.equal(generated.MQ_MAX_RETRIES, '3');
+        }
+      }
     }
   } finally {
     assert.equal(dirname(resolve(directory)), resolve(tmpdir()));
@@ -59,8 +66,8 @@ test('AMQP URLs encode special password characters', () => {
 test('topology defines independent fanout, retry and DLQ for every consumer', async () => {
   const topology = await readTopology();
   assert.equal(topology.exchanges.length, 3);
-  assert.equal(topology.queues.length, 12);
-  assert.equal(topology.bindings.length, 14);
+  assert.equal(topology.queues.length, roles.length * 3);
+  assert.equal(topology.bindings.length, Object.values(consumers).reduce((sum, consumer) => sum + consumer.keys.length + 2, 0));
   for (const { queue, keys } of Object.values(consumers)) {
     const main = topology.queues.find(item => item.name === queue);
     const retry = topology.queues.find(item => item.name === `${queue}.retry`);
@@ -83,7 +90,7 @@ test('permissions isolate queues, disallow default exchange injection and enforc
       assert.equal(new RegExp(permissions.read).test(consumers[other].queue), false);
       assert.equal(new RegExp(permissions.configure).test(consumers[other].queue), false);
     }
-    for (const key of ['booking.requested.v1', 'booking.cancel-requested.v1', 'booking.state-changed.v1', 'booking.cancellation-rejected.v1']) {
+    for (const key of ['booking.requested.v1', 'booking.cancel-requested.v1', 'booking.state-changed.v1', 'booking.cancellation-rejected.v1', 'payment.deposit-updated.v1']) {
       assert.equal(new RegExp(topicPermissions(role).write).test(key), consumers[role].publish.includes(key));
     }
   }

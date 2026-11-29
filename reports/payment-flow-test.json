@@ -1,0 +1,48 @@
+{
+  "startedAt": "2026-11-28T11:38:00.672Z",
+  "scope": "Real HTTP services, PostgreSQL, RabbitMQ and SMTP; simulated signed bank callbacks",
+  "scenarios": [
+    {
+      "name": "Real Auth, policy and staff permissions",
+      "result": "passed"
+    },
+    {
+      "name": "Booking, exact deposit QR, idempotency and ownership",
+      "result": "passed"
+    },
+    {
+      "name": "Forged callback cannot acknowledge a deposit",
+      "result": "passed"
+    },
+    {
+      "name": "Concurrent replay credits exactly once",
+      "result": "passed"
+    },
+    {
+      "name": "Paid confirmation, table allocation, tracking and notifications",
+      "result": "passed"
+    },
+    {
+      "name": "Paid cancellation requires refund and releases the table",
+      "result": "passed"
+    },
+    {
+      "name": "Underpayment and multiple transfers never silently confirm",
+      "result": "passed"
+    },
+    {
+      "name": "Overpayment, wrong account and outgoing transaction stay unconfirmed",
+      "result": "passed"
+    },
+    {
+      "name": "Expiry rejects the reservation; late money cannot reopen it",
+      "result": "passed"
+    },
+    {
+      "name": "Broker outage preserves the payment and outbox; recovery permits confirmation",
+      "result": "passed"
+    }
+  ],
+  "result": "passed",
+  "finishedAt": "2026-11-28T11:38:26.849Z"
+}

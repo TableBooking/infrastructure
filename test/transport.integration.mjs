@@ -17,7 +17,7 @@ describe('Real RabbitMQ topology and service permissions', () => {
 
   it('pre-provisions all resources with no service processes and supports repeat bootstrap', async () => {
     const counts = await verifyTopology(broker.api, broker.config, await readTopology());
-    assert.deepEqual(counts, { exchanges: 3, queues: 12, bindings: 14 });
+    assert.deepEqual(counts, { exchanges: 3, queues: 15, bindings: 19 });
     await bootstrap(broker.config);
   });
 
@@ -33,6 +33,32 @@ describe('Real RabbitMQ topology and service permissions', () => {
       await channel.bindQueue(binding.destination, binding.source, binding.routing_key);
     }
     await channel.close();
+  });
+
+  it('allows the actual Tracking/Notification shared topology and retry/DLQ routes with restricted accounts', async () => {
+    await Promise.all(['tracking', 'notification'].map(async role => {
+      const { declareTopology, retryTarget } = await import(`../../${role}-service/src/infrastructure/messaging/topology.ts`);
+      const channel = await confirmChannel(await broker.open(role));
+      const settings = { MQ_TOPOLOGY_MODE: 'shared', MQ_QUEUE: consumers[role].queue,
+        MQ_DLQ: consumers[role].queue + '.dlq', MQ_EVENTS_EXCHANGE: 'restaurant.events', MQ_ROUTING_KEY: 'booking.state-changed.v1',
+        MQ_RETRY_EXCHANGE: 'restaurant.retry', MQ_DLX: 'restaurant.dlx', MQ_RETRY_DELAYS_MS: [5000, 5000, 5000] };
+      await declareTopology(channel, settings);
+      const event = { eventId: randomUUID(), eventType: 'booking.state-changed.v1' };
+      const route = retryTarget(settings, 5000);
+      await publish(channel, settings.MQ_RETRY_EXCHANGE, route.routingKey, event, { headers: { 'x-retry-count': 1 } });
+      await eventually(async () => (await channel.checkQueue(settings.MQ_QUEUE)).messageCount === 1);
+      const message = await channel.get(settings.MQ_QUEUE);
+      assert.ok(message);
+      assert.equal(JSON.parse(message.content).eventId, event.eventId);
+      assert.equal(message.properties.headers['x-death'][0].reason, 'expired');
+      await publish(channel, settings.MQ_DLX, settings.MQ_QUEUE, event);
+      channel.ack(message);
+      const dead = await channel.get(settings.MQ_DLQ);
+      assert.ok(dead);
+      assert.equal(JSON.parse(dead.content).eventId, event.eventId);
+      channel.ack(dead);
+      await channel.close();
+    }));
   });
 
   it('routes requested and cancel-requested to Operations while its consumer is offline', async () => {
@@ -67,6 +93,24 @@ describe('Real RabbitMQ topology and service permissions', () => {
 
   it('returns mandatory unroutable events to the publisher', async () => {
     await assert.rejects(publish(admin, 'restaurant.events', 'unknown.event.v1', {}), /UNROUTABLE/);
+  });
+
+  it('delivers request/lifecycle events to Payment and deposit updates only from its service account', async () => {
+    const payment = await confirmChannel(await broker.open('payment'));
+    const received = [];
+    for (let index = 0; index < 2; index++) {
+      const message = await payment.get(consumers.payment.queue);
+      assert.ok(message); received.push(JSON.parse(message.content).eventType); payment.ack(message);
+    }
+    assert.deepEqual(received.sort(), ['booking.requested.v1', 'booking.state-changed.v1'].sort());
+    const event = { eventId: randomUUID(), eventType: 'payment.deposit-updated.v1' };
+    await publish(payment, 'restaurant.events', event.eventType, event);
+    const operations = await confirmChannel(await broker.open('operations'));
+    const updated = await operations.get(consumers.operations.queue);
+    assert.ok(updated); assert.deepEqual(JSON.parse(updated.content), event); operations.ack(updated);
+    const forbidden = await confirmChannel(await broker.open('booking'));
+    await assert.rejects(publish(forbidden, 'restaurant.events', event.eventType, event));
+    await payment.close(); await operations.close();
   });
 
   it('rejects publishing another services events and consuming foreign queues', async () => {

@@ -1,0 +1,211 @@
+{
+  "verifiedAt": "2026-11-22T02:48:34.442Z",
+  "ui": {
+    "startedAt": "2026-11-21T11:47:59.827Z",
+    "checks": [
+      {
+        "id": "CONTACT-CUSTOMER",
+        "title": "Customer reservation shows the supplied phone and dietary request",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "CONTACT-STAFF",
+        "title": "Staff detail and list preserve email, phone and guest notes",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "CONFIRM",
+        "title": "Staff assigns a real table and the existing confirmation flow still works",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "PLAN-FILTER",
+        "title": "Filtered/page-two list cannot hide a confirmed allocation in the table plan",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "PLAN-ALL",
+        "title": "All dining times show separate lunch/dinner occupancy",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "PLAN-ERROR",
+        "title": "Table-plan failure never invents available tables and Retry recovers",
+        "status": "PASS",
+        "details": "Verified from a fresh page with the initial availability request failing, then a real successful retry. The first harness reused an already-loaded snapshot and did not trigger a new request."
+      },
+      {
+        "id": "DECLINE",
+        "title": "Decline remains distinct from cancellation",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "STATS",
+        "title": "All eight status counters reconcile, and Declined/Seated are visible on both manager screens",
+        "status": "PASS",
+        "details": {
+          "summary": {
+            "date": "2027-10-11",
+            "total": 4,
+            "requested": 2,
+            "confirmed": 1,
+            "checkedIn": 0,
+            "seated": 0,
+            "rejected": 1,
+            "completed": 0,
+            "cancelled": 0,
+            "noShow": 0
+          }
+        }
+      },
+      {
+        "id": "ERROR-CUSTOMER",
+        "title": "Customer list distinguishes a 503 from no bookings, then retries real data",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "ERROR-STAFF",
+        "title": "Staff list distinguishes a 503 from no matching reservations, then retries",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "PROFILE-CLEAR",
+        "title": "An empty phone input saves the deletion and remains empty after refresh",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "CANCEL-DETAIL",
+        "title": "Staff cancels a REQUESTED booking from detail with a required reason",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "CANCEL-LIST",
+        "title": "Staff can cancel a REQUESTED booking directly from the list",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "RESPONSIVE",
+        "title": "Corrected table plan fits desktop, tablet and mobile",
+        "status": "PASS",
+        "details": null
+      },
+      {
+        "id": "RUNTIME",
+        "title": "No uncaught browser exceptions",
+        "status": "PASS",
+        "details": null
+      }
+    ],
+    "errors": [],
+    "fixtures": [
+      "f82bb25b-4e74-40ad-be31-b1dfed42352e",
+      "d91fad59-d894-47f5-9dae-9dc70b94eace",
+      "9f89e2f1-399d-4ee7-881c-65a8d9f4ef7b",
+      "b920957a-0654-4a62-9974-1f30fd8eb64c"
+    ],
+    "cleanup": [],
+    "day": "2027-10-11",
+    "finishedAt": "2026-11-21T11:50:01.179Z",
+    "recheckedAt": "2026-11-21T11:50:41.048Z"
+  },
+  "services": {
+    "checks": [
+      {
+        "repo": "operations-service",
+        "script": "test",
+        "code": 0,
+        "counts": [
+          "ℹ tests 12",
+          "ℹ pass 12",
+          "ℹ fail 0"
+        ]
+      },
+      {
+        "repo": "operations-service",
+        "script": "typecheck",
+        "code": 0,
+        "counts": []
+      },
+      {
+        "repo": "web-client",
+        "script": "test",
+        "code": 0,
+        "counts": [
+          "ℹ tests 18",
+          "ℹ pass 18",
+          "ℹ fail 0"
+        ]
+      },
+      {
+        "repo": "web-client",
+        "script": "lint",
+        "code": 0,
+        "counts": []
+      },
+      {
+        "repo": "auth-service",
+        "script": "test",
+        "code": 0,
+        "counts": [
+          "ℹ tests 12",
+          "ℹ pass 12",
+          "ℹ fail 0"
+        ]
+      },
+      {
+        "repo": "booking-service",
+        "script": "test:integration",
+        "code": 0,
+        "counts": [
+          "Tests:       21 passed, 21 total"
+        ]
+      }
+    ],
+    "finishedAt": "2026-11-21T11:49:22.334Z"
+  },
+  "cleanup": {
+    "activeBookings": 0,
+    "unreleasedAllocations": 0,
+    "staff": {
+      "activeTestStaff": 0
+    }
+  },
+  "additionalValidation": {
+    "bookingUnit": 23,
+    "operationsIntegration": 17,
+    "gateway": 21,
+    "bookingLintTypecheckBuild": "passed",
+    "authCheckBuild": "passed",
+    "dockerBuild": [
+      "booking",
+      "operations",
+      "web"
+    ],
+    "platformSmoke": "passed: actual Auth/RBAC/ownership, three states, ordered history, notifications, three Mailpit emails, TLS and isolated DB/MQ accounts"
+  },
+  "postResumeVerification": {
+    "at": "2026-11-22T02:51:54.081Z",
+    "webTests": {
+      "passed": 18,
+      "failed": 0
+    },
+    "webBuild": "passed",
+    "authCheck": "passed",
+    "platformHealth": "all 10 containers healthy",
+    "rabbitTopology": "3 exchanges, 12 queues, 14 bindings",
+    "platformSmoke": "passed",
+    "smokeBookingId": "64e1bbe2-0ae8-40c2-86e7-dcd425b729c1",
+    "leftoverAuditAreaCleanup": "qa-fb402d2a deactivated after matching the original test account; application guards preserved"
+  }
+}

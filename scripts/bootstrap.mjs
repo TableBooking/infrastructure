@@ -28,7 +28,7 @@ export async function bootstrap(config = loadConfig()) {
     await api(`topic-permissions/${vhost}/${encode(username)}`, { method: 'PUT', body: topicPermissions(role) });
   }
   const counts = await verifyTopology(api, config, topology);
-  console.log(`RabbitMQ topology ready: ${counts.exchanges} exchanges, ${counts.queues} queues, ${counts.bindings} bindings; 4 service accounts configured.`);
+  console.log(`RabbitMQ topology ready: ${counts.exchanges} exchanges, ${counts.queues} queues, ${counts.bindings} bindings; ${roles.length} service accounts configured.`);
   return counts;
 }
 

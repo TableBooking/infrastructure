@@ -3,12 +3,13 @@ import { parseEnv } from 'node:util';
 import { pathToFileURL } from 'node:url';
 
 export const root = new URL('../', import.meta.url);
-export const roles = ['booking', 'operations', 'tracking', 'notification'];
+export const roles = ['booking', 'operations', 'tracking', 'notification', 'payment'];
 export const consumers = {
   booking: { queue: 'booking.lifecycle.q', keys: ['booking.state-changed.v1', 'booking.cancellation-rejected.v1'], publish: ['booking.requested.v1', 'booking.cancel-requested.v1'] },
-  operations: { queue: 'operations.requests.q', keys: ['booking.requested.v1', 'booking.cancel-requested.v1'], publish: ['booking.state-changed.v1', 'booking.cancellation-rejected.v1'] },
+  operations: { queue: 'operations.requests.q', keys: ['booking.requested.v1', 'booking.cancel-requested.v1', 'payment.deposit-updated.v1'], publish: ['booking.state-changed.v1', 'booking.cancellation-rejected.v1'] },
   tracking: { queue: 'tracking.lifecycle.q', keys: ['booking.state-changed.v1'], publish: [] },
   notification: { queue: 'notification.lifecycle.q', keys: ['booking.state-changed.v1'], publish: [] },
+  payment: { queue: 'payment.lifecycle.q', keys: ['booking.requested.v1', 'booking.state-changed.v1'], publish: ['payment.deposit-updated.v1'] },
 };
 
 export function validateConfig(env) {

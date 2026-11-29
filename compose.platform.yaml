@@ -1,0 +1,291 @@
+x-build: &build
+  context: ..
+  dockerfile: infrastructure/docker/service.Dockerfile
+  secrets: [npm_ca]
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  start_period: 10s
+  retries: 30
+
+x-auth: &auth
+  image: tablebooking-auth:integration
+  build:
+    <<: *build
+    args: { SERVICE_DIRECTORY: auth-service }
+  env_file: ./generated/platform/auth.env
+  networks: [backend]
+
+x-operations: &operations
+  image: tablebooking-operations:integration
+  build:
+    <<: *build
+    args: { SERVICE_DIRECTORY: operations-service }
+  env_file: ./generated/platform/operations.env
+  secrets: [auth_public_key, platform_db_ca]
+  networks: [backend]
+
+x-tracking: &tracking
+  image: tablebooking-tracking:integration
+  build:
+    <<: *build
+    args: { SERVICE_DIRECTORY: tracking-service }
+  env_file: ./generated/platform/tracking.env
+  secrets: [auth_public_key, platform_db_ca]
+  networks: [backend]
+
+x-notification: &notification
+  image: tablebooking-notification:integration
+  build:
+    <<: *build
+    args: { SERVICE_DIRECTORY: notification-service }
+  env_file: ./generated/platform/notification.env
+  secrets: [auth_public_key, platform_db_ca]
+  networks: [backend]
+
+x-booking: &booking
+  image: tablebooking-booking:integration
+  build:
+    <<: *build
+    args: { SERVICE_DIRECTORY: booking-service }
+  env_file: ./generated/platform/booking.env
+  secrets: [auth_public_key]
+  networks: [backend]
+
+x-payment: &payment
+  image: tablebooking-payment:integration
+  build:
+    <<: *build
+    args: { SERVICE_DIRECTORY: payment-service }
+  env_file: ./generated/platform/payment.env
+  secrets: [auth_public_key]
+  networks: [backend]
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    env_file: ./generated/platform/postgres.env
+    entrypoint: ["sh", "/opt/platform/postgres-entrypoint.sh"]
+    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/postgresql-tls/server.crt", "-c", "ssl_key_file=/run/postgresql-tls/server.key"]
+    secrets: [postgres_server_key, postgres_server_cert]
+    volumes:
+      - platform_postgres_data:/var/lib/postgresql/data
+      - ./postgres/entrypoint.sh:/opt/platform/postgres-entrypoint.sh:ro
+      - ./postgres/001-service-databases.sql:/docker-entrypoint-initdb.d/001-service-databases.sql:ro
+    tmpfs: [/run/postgresql-tls]
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U platform_admin -d postgres"]
+      <<: *health
+    restart: unless-stopped
+
+  postgres-databases:
+    image: postgres:17-alpine
+    command: ["sh", "/opt/platform/provision-observers.sh"]
+    env_file: ./generated/platform/postgres.env
+    secrets: [platform_db_ca]
+    volumes:
+      - ./postgres/provision-observers.sh:/opt/platform/provision-observers.sh:ro
+      - ./postgres/002-observer-databases.sql:/opt/platform/002-observer-databases.sql:ro
+      - ./postgres/003-payment-database.sql:/opt/platform/003-payment-database.sql:ro
+    networks: [backend]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  tracking-migrate:
+    <<: *tracking
+    env_file: ./generated/platform/tracking-migrate.env
+    secrets: [platform_db_ca]
+    command: ["node", "dist/migrate.js"]
+    depends_on:
+      postgres-databases: { condition: service_completed_successfully }
+    restart: "no"
+
+  tracking:
+    <<: *tracking
+    depends_on:
+      tracking-migrate: { condition: service_completed_successfully }
+      rabbitmq-init: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    init: true
+    restart: unless-stopped
+
+  notification-migrate:
+    <<: *notification
+    env_file: ./generated/platform/notification-migrate.env
+    secrets: [platform_db_ca]
+    command: ["node", "dist/migrate.js"]
+    depends_on:
+      postgres-databases: { condition: service_completed_successfully }
+    restart: "no"
+
+  notification:
+    <<: *notification
+    depends_on:
+      notification-migrate: { condition: service_completed_successfully }
+      rabbitmq-init: { condition: service_completed_successfully }
+      mailpit: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3005/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    init: true
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.33.1@sha256:aef2aacc11f075ec0fb6874275ee4a421e688e11a96ebb296134d1735c7761ce
+    environment:
+      MP_DATABASE: /data/mailpit.db
+      MP_MAX_MESSAGES: 1000
+    volumes: ["platform_mailpit_data:/data"]
+    ports: ["127.0.0.1:${PLATFORM_MAILPIT_PORT:-8025}:8025"]
+    networks: [backend]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/mailpit", "readyz"]
+    restart: unless-stopped
+
+  auth-migrate:
+    <<: *auth
+    command: ["node", "node_modules/typeorm/cli.js", "migration:run", "-d", "dist/config/data-source.js"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  platform-manager:
+    <<: *auth
+    command: ["node", "/opt/platform/platform-manager.mjs"]
+    volumes: ["./scripts/platform-manager.mjs:/opt/platform/platform-manager.mjs:ro"]
+    depends_on:
+      auth-migrate: { condition: service_completed_successfully }
+    restart: "no"
+
+  auth:
+    <<: *auth
+    secrets: [auth_private_key]
+    depends_on:
+      auth-migrate: { condition: service_completed_successfully }
+      platform-manager: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    init: true
+    restart: unless-stopped
+
+  booking-migrate:
+    <<: *booking
+    command: ["node", "dist/database/migrate.js"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  booking:
+    <<: *booking
+    depends_on:
+      booking-migrate: { condition: service_completed_successfully }
+      rabbitmq-init: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    init: true
+    restart: unless-stopped
+
+  payment-migrate:
+    <<: *payment
+    command: ["node", "dist/database/migrate.js"]
+    depends_on:
+      postgres-databases: { condition: service_completed_successfully }
+    restart: "no"
+
+  payment:
+    <<: *payment
+    depends_on:
+      payment-migrate: { condition: service_completed_successfully }
+      rabbitmq-init: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3006/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    init: true
+    restart: unless-stopped
+
+  operations-migrate:
+    <<: *operations
+    command: ["node", "dist/database/cli.js", "migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  operations-seed:
+    <<: *operations
+    command: ["node", "dist/database/cli.js", "seed"]
+    depends_on:
+      operations-migrate: { condition: service_completed_successfully }
+    restart: "no"
+
+  operations:
+    <<: *operations
+    depends_on:
+      operations-seed: { condition: service_completed_successfully }
+      rabbitmq-init: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/api/operations/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    init: true
+    restart: unless-stopped
+
+  web:
+    image: tablebooking-web:integration
+    build:
+      <<: *build
+      dockerfile: infrastructure/docker/web.Dockerfile
+    networks: [backend]
+    ports: ["127.0.0.1:${PLATFORM_WEB_PORT:-5174}:8080"]
+    depends_on:
+      gateway: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+    init: true
+    restart: unless-stopped
+
+  gateway:
+    image: tablebooking-gateway:integration
+    build:
+      <<: *build
+      args: { SERVICE_DIRECTORY: Api-gateway }
+    env_file: ./generated/platform/gateway.env
+    secrets: [auth_public_key]
+    networks: [backend]
+    ports: ["127.0.0.1:${PLATFORM_GATEWAY_PORT:-8081}:8080"]
+    depends_on:
+      auth: { condition: service_healthy }
+      booking: { condition: service_healthy }
+      operations: { condition: service_healthy }
+      tracking: { condition: service_healthy }
+      notification: { condition: service_healthy }
+      payment: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+    init: true
+    restart: unless-stopped
+
+secrets:
+  auth_private_key:
+    file: ${AUTH_PRIVATE_KEY_FILE:?Run npm run platform:setup first}
+  auth_public_key:
+    file: ${AUTH_PUBLIC_KEY_FILE:?Run npm run platform:setup first}
+  platform_db_ca:
+    file: ./generated/platform/pki/ca.crt
+  postgres_server_key:
+    file: ./generated/platform/pki/server.key
+  postgres_server_cert:
+    file: ./generated/platform/pki/server.crt
+  npm_ca:
+    file: ./generated/platform/build-ca.pem
+volumes:
+  platform_postgres_data:
+  platform_mailpit_data:

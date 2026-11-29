@@ -1,0 +1,1086 @@
+{
+  "summary": {
+    "generatedAt": "2026-11-21T11:36:01.795Z",
+    "uiAndApi": {
+      "total": 72,
+      "passed": 64,
+      "failed": 8
+    },
+    "automated": {
+      "tests": 170,
+      "failed": 0
+    },
+    "qualityFailures": [
+      {
+        "repo": "auth-service",
+        "command": "npm run check",
+        "reason": "Prettier formatting in 60 files; tsc and functional tests pass"
+      }
+    ]
+  },
+  "environment": {
+    "base": "http://127.0.0.1:5174",
+    "startedAt": "2026-11-21T11:09:02.811Z",
+    "finishedAt": "2026-11-21T11:34:25.528Z",
+    "roles": [
+      "Guest",
+      "CUSTOMER",
+      "STAFF",
+      "MANAGER"
+    ],
+    "ownFixtureDay": "2027-07-02"
+  },
+  "checks": [
+    {
+      "id": "G01",
+      "role": "Guest",
+      "title": "Restaurant, active dining areas and dining times load",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 3
+    },
+    {
+      "id": "G02",
+      "role": "Guest",
+      "title": "Availability for ten and twelve guests uses real private rooms",
+      "status": "PASS",
+      "details": {
+        "ten": 2,
+        "twelve": 1
+      },
+      "durationSeconds": 3
+    },
+    {
+      "id": "G03",
+      "role": "Guest",
+      "title": "Mobile menu links, Escape and focus restoration",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 0
+    },
+    {
+      "id": "G04",
+      "role": "Guest",
+      "title": "Protected reservation preserves date, time and party size through sign-in",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 0
+    },
+    {
+      "id": "G05",
+      "role": "Guest",
+      "title": "Wrong password cannot establish a session",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 2
+    },
+    {
+      "id": "G06",
+      "role": "Guest",
+      "title": "Unknown URL has a usable 404 page",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 0
+    },
+    {
+      "id": "M01",
+      "role": "Manager",
+      "title": "Real Manager login opens Dashboard and seven direct tabs",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 5
+    },
+    {
+      "id": "M02",
+      "role": "Manager",
+      "title": "Create Staff account through UI",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 4
+    },
+    {
+      "id": "M03",
+      "role": "Manager",
+      "title": "Duplicate Staff email is rejected, staff pagination works",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 5
+    },
+    {
+      "id": "M04",
+      "role": "Manager",
+      "title": "Create a dining area through UI",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 3
+    },
+    {
+      "id": "M05",
+      "role": "Manager",
+      "title": "Rename and close/reopen an empty area persists after refresh",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 6
+    },
+    {
+      "id": "M06",
+      "role": "Manager",
+      "title": "Create a table, choose dining area and capacity through UI",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 3
+    },
+    {
+      "id": "M07",
+      "role": "Manager",
+      "title": "Edit, deactivate and reactivate a free table through UI",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 8
+    },
+    {
+      "id": "M08",
+      "role": "Manager",
+      "title": "Area with active tables cannot be deactivated",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 8
+    },
+    {
+      "id": "M09",
+      "role": "Manager",
+      "title": "Invalid table capacity, unknown area and duplicate identifiers are rejected",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 5
+    },
+    {
+      "id": "M10",
+      "role": "Manager",
+      "title": "Retest: invalid dining hours rejected; unchanged valid configuration saves through UI",
+      "status": "PASS",
+      "details": "Initial audit selector used Edit details; actual control is Edit dining time. Corrected test, no product change."
+    },
+    {
+      "id": "M11",
+      "role": "Manager",
+      "title": "Unsupported dining code and duplicate seeded code cannot be created",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 1
+    },
+    {
+      "id": "C01",
+      "role": "Customer",
+      "title": "Register through UI receives Customer role and can request reservations",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 9
+    },
+    {
+      "id": "C02",
+      "role": "Customer",
+      "title": "Registration rejects duplicate email and attempted role escalation",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 16
+    },
+    {
+      "id": "C03",
+      "role": "Customer",
+      "title": "Edit profile name and phone, refresh reads persisted values",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 3
+    },
+    {
+      "id": "C04",
+      "role": "Customer",
+      "title": "Customer is denied Staff/Manager UI and management APIs",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 2
+    },
+    {
+      "id": "C05",
+      "role": "Customer",
+      "title": "Submit a four-person reservation with phone and dietary request via UI",
+      "status": "PASS",
+      "details": {
+        "bookingId": "dbf30d94-dd95-4b79-b8f9-8c0ef854c82e"
+      },
+      "durationSeconds": 6
+    },
+    {
+      "id": "C06",
+      "role": "Customer",
+      "title": "Reservation detail retains the entered contact phone and note",
+      "status": "FAIL",
+      "error": "Entered contact phone is missing from the reservation detail",
+      "durationSeconds": 4
+    },
+    {
+      "id": "C07",
+      "role": "Customer",
+      "title": "Google Calendar link and downloaded ICS preserve date/time and reservation ID",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 0
+    },
+    {
+      "id": "C08",
+      "role": "Customer",
+      "title": "Requested state appears in Tracking, in-app notifications and actual Mailpit email",
+      "status": "PASS",
+      "details": {
+        "notificationId": "bdb5913e-b910-43bf-b0de-187fc1c444c2"
+      },
+      "durationSeconds": 3
+    },
+    {
+      "id": "C09",
+      "role": "Other Customer",
+      "title": "Another customer cannot read, track, cancel or read commands for the owner booking",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 16
+    },
+    {
+      "id": "C10",
+      "role": "Customer",
+      "title": "Idempotency replay keeps one booking; changed payload with same key conflicts",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 4
+    },
+    {
+      "id": "C11",
+      "role": "Customer",
+      "title": "Invalid party size, malformed slot and forged identity are rejected",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 2
+    },
+    {
+      "id": "S01",
+      "role": "Staff",
+      "title": "Staff logs in directly to Reservations with no Manager navigation",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 5
+    },
+    {
+      "id": "S02",
+      "role": "Staff",
+      "title": "Dining date, time and status filtering persists on refresh",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 5
+    },
+    {
+      "id": "S03",
+      "role": "Staff",
+      "title": "Confirm requires explicit selection and Staff assigns the QA table via UI",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 14
+    },
+    {
+      "id": "S04",
+      "role": "Staff",
+      "title": "Confirmed state propagates to Booking, Tracking and confirmation email",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 6
+    },
+    {
+      "id": "S05",
+      "role": "Staff",
+      "title": "Confirm ten guests offers P01/P02 and twelve guests offers only P02",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 34
+    },
+    {
+      "id": "S06",
+      "role": "Staff",
+      "title": "Occupied rooms are excluded and no suitable seating disables confirmation",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 9
+    },
+    {
+      "id": "S07",
+      "role": "Staff",
+      "title": "Staff decline requires a reason and persists REJECTED with history",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 10
+    },
+    {
+      "id": "S08",
+      "role": "Staff",
+      "title": "Stale version, too-small table and invalid state transitions do not change state",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 8
+    },
+    {
+      "id": "S09",
+      "role": "Staff",
+      "title": "Future check-in/no-show are blocked by real time rules",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 2
+    },
+    {
+      "id": "S10",
+      "role": "Staff",
+      "title": "Competing confirmations for one table/slot: one success, one conflict",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 2
+    },
+    {
+      "id": "S11",
+      "role": "Staff",
+      "title": "Staff can cancel a future reservation with version and reason through UI",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 12
+    },
+    {
+      "id": "S12",
+      "role": "Staff / Manager operator",
+      "title": "Table plan after the filtered API response finishes preserves confirmed occupancy",
+      "status": "FAIL",
+      "error": "After the REQUESTED API response loaded, confirmed T02 is still shown Available",
+      "details": {
+        "bookingId": "1747292c-9ab9-4477-878c-162909763e51",
+        "day": "2027-07-02",
+        "tableId": "T02",
+        "pendingRows": 1,
+        "apiState": "CONFIRMED",
+        "tileText": "T02\nAvailable\nCapacity: 4 seats\nArea: Main dining room\nReady to assign"
+      }
+    },
+    {
+      "id": "S13",
+      "role": "Staff",
+      "title": "Detail Back link keeps the list date and dining time",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 4
+    },
+    {
+      "id": "S14",
+      "role": "Staff",
+      "title": "Staff can read customer history but cannot use the owner cancellation endpoint",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 7
+    },
+    {
+      "id": "M12",
+      "role": "Manager",
+      "title": "Allocated table cannot be disabled, resized or moved",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 2
+    },
+    {
+      "id": "M13",
+      "role": "Manager",
+      "title": "Dining time with future reservations cannot be changed or closed",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 2
+    },
+    {
+      "id": "M14",
+      "role": "Manager",
+      "title": "Dashboard total and API summary agree with reservations on selected date",
+      "status": "PASS",
+      "details": {
+        "summary": {
+          "date": "2027-07-02",
+          "total": 11,
+          "requested": 5,
+          "confirmed": 4,
+          "checkedIn": 0,
+          "completed": 0,
+          "cancelled": 1,
+          "noShow": 0
+        }
+      },
+      "durationSeconds": 5
+    },
+    {
+      "id": "M15",
+      "role": "Manager",
+      "title": "Statistics accounts for declined reservations rather than leaving totals unexplained",
+      "status": "FAIL",
+      "error": "Stats API omits REJECTED even though declined reservations contribute to total\n\nundefined !== 1\n",
+      "durationSeconds": 6
+    },
+    {
+      "id": "C12",
+      "role": "Customer",
+      "title": "Customer cancellation UI resolves ACCEPTED and releases the assigned table",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 7
+    },
+    {
+      "id": "C13",
+      "role": "Customer",
+      "title": "Three lifecycle states, versions, notifications and emails match the owner",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 12
+    },
+    {
+      "id": "C14",
+      "role": "Customer",
+      "title": "Owner can cancel while REQUESTED without a prior table assignment",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 10
+    },
+    {
+      "id": "C15",
+      "role": "Customer",
+      "title": "Notification mark-one/read-all persists after reload and changes unread count",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 17
+    },
+    {
+      "id": "C16",
+      "role": "Other Customer",
+      "title": "Other owner cannot mark the customer notification as read",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 1
+    },
+    {
+      "id": "C17",
+      "role": "Customer",
+      "title": "Preferences persist through UI Save and reload: email off/in-app on",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 10
+    },
+    {
+      "id": "C18",
+      "role": "Customer",
+      "title": "Email-only preference sends real email and hides the in-app event",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 4
+    },
+    {
+      "id": "C19",
+      "role": "Customer",
+      "title": "Both channels disabled still lets Booking/Tracking process reservations",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 6
+    },
+    {
+      "id": "C20",
+      "role": "Customer",
+      "title": "Notification load error is displayed with retry, without fabricated data",
+      "status": "PASS",
+      "details": "Controlled 503 injection checks only UI error handling; successful lifecycle checks use real services.",
+      "durationSeconds": 2
+    },
+    {
+      "id": "C21",
+      "role": "Customer",
+      "title": "My reservations filtering and pagination show only owned bookings",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 3
+    },
+    {
+      "id": "N01",
+      "role": "Manager",
+      "title": "Desktop/tablet/mobile workspace navigation fits and active tabs remain clear",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 0
+    },
+    {
+      "id": "A01",
+      "role": "Customer",
+      "title": "Profile cannot mass-assign role or change read-only email",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 6
+    },
+    {
+      "id": "A02",
+      "role": "Other Customer",
+      "title": "Password UI rejects mismatch and wrong current password, then persists a valid change",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 23
+    },
+    {
+      "id": "A03",
+      "role": "Manager and Staff",
+      "title": "Retest: lock/unlock Staff through UI and authenticate with a fresh browser session",
+      "status": "PASS",
+      "details": "Initial test reused a still-authenticated browser after reactivation; fresh-session UI login passes. Existing resource JWT validity follows the documented expiry policy."
+    },
+    {
+      "id": "A04",
+      "role": "Customer",
+      "title": "Sign out clears session and protected navigation requests sign-in again",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 7
+    },
+    {
+      "id": "N02",
+      "role": "All roles",
+      "title": "No uncaught browser runtime exceptions occurred",
+      "status": "PASS",
+      "details": null,
+      "durationSeconds": 0
+    },
+    {
+      "id": "S16",
+      "role": "Manager operating Reservations",
+      "title": "Staff reservation detail shows persisted phone and dietary notes",
+      "status": "FAIL",
+      "error": "Persisted dietary notes are missing from the Staff detail"
+    },
+    {
+      "id": "S15",
+      "role": "Manager operating Reservations",
+      "title": "Reservation-list API failure is distinguishable from an empty restaurant",
+      "status": "FAIL",
+      "error": "503 is rendered as No matching reservations, with no error or retry"
+    },
+    {
+      "id": "C22",
+      "role": "Customer",
+      "title": "My reservations API failure is distinguishable from having no reservations",
+      "status": "FAIL",
+      "error": "503 is rendered as No reservations found, with no error or retry"
+    },
+    {
+      "id": "C25",
+      "role": "Customer",
+      "title": "Clearing a saved phone number through the profile UI persists",
+      "status": "FAIL",
+      "error": "Cleared phone input was omitted from PATCH; the old phone remains saved"
+    },
+    {
+      "id": "C24",
+      "role": "Customer",
+      "title": "Preferences load failure shows an error and does not permit saving fabricated defaults",
+      "status": "PASS",
+      "details": null
+    },
+    {
+      "id": "C23",
+      "role": "Customer",
+      "title": "Failed booking submission keeps the form and real retry creates one request",
+      "status": "PASS",
+      "details": null
+    },
+    {
+      "id": "S17",
+      "role": "Manager operating Reservations",
+      "title": "Requested reservation offers the documented Staff cancellation action",
+      "status": "FAIL",
+      "error": "REQUESTED has Confirm/Decline but no Cancel reservation action; API supports this transition\n\n0 !== 1\n"
+    },
+    {
+      "id": "REC01",
+      "title": "Tracking outage preserves Booking/Notification and drains durable history backlog",
+      "status": "PASS",
+      "details": {
+        "bookingId": "e7c397f9-ba0b-4e65-a288-472ea61e8de1",
+        "backlog": 3,
+        "versions": [
+          1,
+          2,
+          3
+        ]
+      },
+      "role": "Customer / Manager / Infrastructure"
+    },
+    {
+      "id": "REC02",
+      "title": "Notification outage leaves Booking/Tracking available and resumes without duplicate notices",
+      "status": "PASS",
+      "details": {
+        "bookingId": "b286e26c-a888-4c17-b598-6a4fcbfbe687",
+        "backlog": 3,
+        "trackingVersion": 3,
+        "uniqueNotices": 3
+      },
+      "role": "Customer / Manager / Infrastructure"
+    },
+    {
+      "id": "REC03",
+      "title": "SMTP outage keeps reservation/in-app state, retries once Mailpit returns and delivers real email",
+      "status": "PASS",
+      "details": {
+        "bookingId": "b12ce01d-1088-4d72-b5c4-0970439fb842",
+        "inAppPersisted": true,
+        "delivery": "RETRY -> SENT",
+        "mailpitVerified": true
+      },
+      "role": "Customer / Manager / Infrastructure"
+    }
+  ],
+  "triage": {
+    "bookingId": "dbf30d94-dd95-4b79-b8f9-8c0ef854c82e",
+    "storage": {
+      "phoneSaved": true,
+      "noteSaved": true
+    },
+    "bookingApi": {
+      "phonePresent": false,
+      "notePresent": true
+    },
+    "operationsApi": {
+      "phonePresent": false,
+      "emailPresent": false,
+      "notePresent": false
+    }
+  },
+  "cleanup": {
+    "bookings": 23,
+    "activeReservations": 0,
+    "unreleasedAllocations": 0,
+    "states": {
+      "cancelled": 22,
+      "rejected": 1
+    },
+    "tables": [
+      {
+        "id": "QACAF4A60B",
+        "active": false
+      },
+      {
+        "id": "QRCAF4A60B",
+        "active": false
+      }
+    ],
+    "areas": [
+      {
+        "id": "qa-caf4a60b",
+        "active": false
+      }
+    ],
+    "staff": {
+      "testAccounts": 4,
+      "activeTestStaff": 0
+    },
+    "queues": [
+      {
+        "name": "operations.requests.q",
+        "ready": 0,
+        "unacknowledged": 0,
+        "consumers": 1
+      },
+      {
+        "name": "booking.lifecycle.q",
+        "ready": 0,
+        "unacknowledged": 0,
+        "consumers": 1
+      },
+      {
+        "name": "tracking.lifecycle.q",
+        "ready": 0,
+        "unacknowledged": 0,
+        "consumers": 1
+      },
+      {
+        "name": "notification.lifecycle.q",
+        "ready": 0,
+        "unacknowledged": 0,
+        "consumers": 1
+      }
+    ]
+  },
+  "verification": [
+    {
+      "repo": "web-client",
+      "command": "npm run test",
+      "exitCode": 0,
+      "durationSeconds": 1,
+      "counts": [
+        "ℹ tests 15",
+        "ℹ suites 0",
+        "ℹ pass 15",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "web-client-test.log"
+    },
+    {
+      "repo": "web-client",
+      "command": "npm run lint",
+      "exitCode": 0,
+      "durationSeconds": 1,
+      "counts": [],
+      "logFile": "web-client-lint.log"
+    },
+    {
+      "repo": "web-client",
+      "command": "npm run build",
+      "exitCode": 0,
+      "durationSeconds": 3,
+      "counts": [],
+      "logFile": "web-client-build.log"
+    },
+    {
+      "repo": "operations-service",
+      "command": "npm run test",
+      "exitCode": 0,
+      "durationSeconds": 1,
+      "counts": [
+        "ℹ tests 12",
+        "ℹ suites 0",
+        "ℹ pass 12",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "operations-service-test.log"
+    },
+    {
+      "repo": "operations-service",
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "durationSeconds": 3,
+      "counts": [],
+      "logFile": "operations-service-typecheck.log"
+    },
+    {
+      "repo": "operations-service",
+      "command": "npm run test:integration",
+      "exitCode": 0,
+      "durationSeconds": 46,
+      "counts": [
+        "ℹ tests 16",
+        "ℹ suites 0",
+        "ℹ pass 16",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "operations-service-test-integration.log"
+    },
+    {
+      "repo": "Api-gateway",
+      "command": "npm run check",
+      "exitCode": 0,
+      "durationSeconds": 9,
+      "counts": [],
+      "logFile": "Api-gateway-check.log"
+    },
+    {
+      "repo": "Api-gateway",
+      "command": "npm run test",
+      "exitCode": 0,
+      "durationSeconds": 6,
+      "counts": [
+        "ℹ tests 21",
+        "ℹ suites 0",
+        "ℹ pass 21",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "Api-gateway-test.log"
+    },
+    {
+      "repo": "Api-gateway",
+      "command": "npm run build",
+      "exitCode": 0,
+      "durationSeconds": 4,
+      "counts": [],
+      "logFile": "Api-gateway-build.log"
+    },
+    {
+      "repo": "tracking-service",
+      "command": "npm run check",
+      "exitCode": 0,
+      "durationSeconds": 8,
+      "counts": [],
+      "logFile": "tracking-service-check.log"
+    },
+    {
+      "repo": "tracking-service",
+      "command": "npm run test",
+      "exitCode": 0,
+      "durationSeconds": 2,
+      "counts": [
+        "ℹ tests 6",
+        "ℹ suites 0",
+        "ℹ pass 6",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "tracking-service-test.log"
+    },
+    {
+      "repo": "tracking-service",
+      "command": "npm run test:integration",
+      "exitCode": 0,
+      "durationSeconds": 6,
+      "counts": [
+        "ℹ tests 4",
+        "ℹ suites 0",
+        "ℹ pass 4",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "tracking-service-test-integration.log"
+    },
+    {
+      "repo": "tracking-service",
+      "command": "npm run test:gateway",
+      "exitCode": 0,
+      "durationSeconds": 5,
+      "counts": [
+        "ℹ tests 4",
+        "ℹ suites 0",
+        "ℹ pass 4",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "tracking-service-test-gateway.log"
+    },
+    {
+      "repo": "tracking-service",
+      "command": "npm run build",
+      "exitCode": 0,
+      "durationSeconds": 3,
+      "counts": [],
+      "logFile": "tracking-service-build.log"
+    },
+    {
+      "repo": "notification-service",
+      "command": "npm run check",
+      "exitCode": 0,
+      "durationSeconds": 8,
+      "counts": [],
+      "logFile": "notification-service-check.log"
+    },
+    {
+      "repo": "notification-service",
+      "command": "npm run test",
+      "exitCode": 0,
+      "durationSeconds": 2,
+      "counts": [
+        "ℹ tests 6",
+        "ℹ suites 0",
+        "ℹ pass 6",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "notification-service-test.log"
+    },
+    {
+      "repo": "notification-service",
+      "command": "npm run test:integration",
+      "exitCode": 0,
+      "durationSeconds": 6,
+      "counts": [
+        "ℹ tests 5",
+        "ℹ suites 0",
+        "ℹ pass 5",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "notification-service-test-integration.log"
+    },
+    {
+      "repo": "notification-service",
+      "command": "npm run test:gateway",
+      "exitCode": 0,
+      "durationSeconds": 5,
+      "counts": [
+        "ℹ tests 5",
+        "ℹ suites 0",
+        "ℹ pass 5",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "notification-service-test-gateway.log"
+    },
+    {
+      "repo": "notification-service",
+      "command": "npm run build",
+      "exitCode": 0,
+      "durationSeconds": 3,
+      "counts": [],
+      "logFile": "notification-service-build.log"
+    },
+    {
+      "repo": "booking-service",
+      "command": "npm run test",
+      "exitCode": 0,
+      "durationSeconds": 6,
+      "counts": [
+        "Test Suites: 2 passed, 2 total",
+        "Tests:       21 passed, 21 total"
+      ],
+      "logFile": "booking-service-test.log"
+    },
+    {
+      "repo": "booking-service",
+      "command": "npm run typecheck",
+      "exitCode": 0,
+      "durationSeconds": 2,
+      "counts": [],
+      "logFile": "booking-service-typecheck.log"
+    },
+    {
+      "repo": "booking-service",
+      "command": "npm run lint",
+      "exitCode": 0,
+      "durationSeconds": 4,
+      "counts": [],
+      "logFile": "booking-service-lint.log"
+    },
+    {
+      "repo": "booking-service",
+      "command": "npm run build",
+      "exitCode": 0,
+      "durationSeconds": 8,
+      "counts": [],
+      "logFile": "booking-service-build.log"
+    },
+    {
+      "repo": "auth-service",
+      "command": "npm run check",
+      "exitCode": 1,
+      "durationSeconds": 8,
+      "counts": [],
+      "logFile": "auth-service-check.log",
+      "failure": "[warn] src/services/users.service.ts\n[warn] src/utils/auth-error.util.ts\n[warn] src/utils/token.util.ts\n[warn] src/utils/user.util.ts\n[warn] src/utils/validation.util.ts\n[warn] test/auth.test.ts\n[warn] test/helpers.ts\n[warn] test/migrations.test.ts\n[warn] tsconfig.build.json\n[warn] tsconfig.json\n[warn] tsconfig.test.json\n[warn] Code style issues found in 60 files. Run Prettier with --write to fix."
+    },
+    {
+      "repo": "auth-service",
+      "command": "npm run build",
+      "exitCode": 0,
+      "durationSeconds": 3,
+      "counts": [],
+      "logFile": "auth-service-build.log"
+    },
+    {
+      "repo": "infrastructure",
+      "command": "npm run test:integration",
+      "exitCode": 0,
+      "durationSeconds": 13,
+      "counts": [
+        "ℹ tests 9",
+        "ℹ suites 1",
+        "ℹ pass 9",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "infrastructure-test-integration.log"
+    },
+    {
+      "repo": "auth-service",
+      "command": "npm run test",
+      "exitCode": 0,
+      "durationSeconds": 12,
+      "counts": [
+        "ℹ tests 12",
+        "ℹ suites 0",
+        "ℹ pass 12",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ],
+      "logFile": "auth-service-test.log"
+    },
+    {
+      "repo": "booking-service",
+      "command": "npm run test:integration",
+      "exitCode": 0,
+      "durationSeconds": 10,
+      "counts": [
+        "Test Suites: 1 passed, 1 total",
+        "Tests:       21 passed, 21 total"
+      ],
+      "logFile": "booking-service-test-integration.log"
+    }
+  ],
+  "observerBroker": [
+    {
+      "repo": "tracking-service",
+      "command": "RUN_BROKER_TESTS=true npm run test:integration",
+      "exitCode": 0,
+      "counts": [
+        "ℹ tests 5",
+        "ℹ pass 5",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ]
+    },
+    {
+      "repo": "notification-service",
+      "command": "RUN_BROKER_TESTS=true npm run test:integration",
+      "exitCode": 0,
+      "counts": [
+        "ℹ tests 6",
+        "ℹ pass 6",
+        "ℹ fail 0",
+        "ℹ skipped 0"
+      ]
+    }
+  ],
+  "recovery": [
+    {
+      "id": "REC01",
+      "title": "Tracking outage preserves Booking/Notification and drains durable history backlog",
+      "status": "PASS",
+      "details": {
+        "bookingId": "e7c397f9-ba0b-4e65-a288-472ea61e8de1",
+        "backlog": 3,
+        "versions": [
+          1,
+          2,
+          3
+        ]
+      }
+    },
+    {
+      "id": "REC02",
+      "title": "Notification outage leaves Booking/Tracking available and resumes without duplicate notices",
+      "status": "PASS",
+      "details": {
+        "bookingId": "b286e26c-a888-4c17-b598-6a4fcbfbe687",
+        "backlog": 3,
+        "trackingVersion": 3,
+        "uniqueNotices": 3
+      }
+    },
+    {
+      "id": "REC03",
+      "title": "SMTP outage keeps reservation/in-app state, retries once Mailpit returns and delivers real email",
+      "status": "PASS",
+      "details": {
+        "bookingId": "b12ce01d-1088-4d72-b5c4-0970439fb842",
+        "inAppPersisted": true,
+        "delivery": "RETRY -> SENT",
+        "mailpitVerified": true
+      }
+    }
+  ],
+  "notes": [
+    "M10/A03 initial harness mismatches were corrected and retested; only latest results count.",
+    "Four UI failure-state checks use controlled 503 responses; live recovery checks stop/start the real local observer/SMTP services.",
+    "Live RabbitMQ and PostgreSQL were never stopped; broker outages, replay and race tests use isolated containers.",
+    "No application source was changed during this audit."
+  ]
+}

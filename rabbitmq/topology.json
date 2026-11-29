@@ -141,6 +141,35 @@
       "arguments": {
         "x-queue-type": "classic"
       }
+    },
+    {
+      "name": "payment.lifecycle.q",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "restaurant.dlx",
+        "x-dead-letter-routing-key": "payment.lifecycle.q",
+        "x-queue-type": "classic"
+      }
+    },
+    {
+      "name": "payment.lifecycle.q.retry",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-message-ttl": 5000,
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "payment.lifecycle.q",
+        "x-queue-type": "classic"
+      }
+    },
+    {
+      "name": "payment.lifecycle.q.dlq",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "classic"
+      }
     }
   ],
   "bindings": [
@@ -240,6 +269,41 @@
       "destination": "notification.lifecycle.q.dlq",
       "destination_type": "queue",
       "routing_key": "notification.lifecycle.q",
+      "arguments": {}
+    },
+    {
+      "source": "restaurant.retry",
+      "destination": "payment.lifecycle.q.retry",
+      "destination_type": "queue",
+      "routing_key": "payment.lifecycle.q",
+      "arguments": {}
+    },
+    {
+      "source": "restaurant.dlx",
+      "destination": "payment.lifecycle.q.dlq",
+      "destination_type": "queue",
+      "routing_key": "payment.lifecycle.q",
+      "arguments": {}
+    },
+    {
+      "source": "restaurant.events",
+      "destination": "payment.lifecycle.q",
+      "destination_type": "queue",
+      "routing_key": "booking.requested.v1",
+      "arguments": {}
+    },
+    {
+      "source": "restaurant.events",
+      "destination": "payment.lifecycle.q",
+      "destination_type": "queue",
+      "routing_key": "booking.state-changed.v1",
+      "arguments": {}
+    },
+    {
+      "source": "restaurant.events",
+      "destination": "operations.requests.q",
+      "destination_type": "queue",
+      "routing_key": "payment.deposit-updated.v1",
       "arguments": {}
     }
   ]

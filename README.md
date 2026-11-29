@@ -1,6 +1,8 @@
 # RabbitMQ Infrastructure
 
-Broker dùng chung cho Booking, Operations, Tracking và Notification theo hợp đồng V2. Chạy độc lập khi chưa có mã nguồn các service khác. Phạm vi repository hiện tại gồm RabbitMQ/topology/tài khoản và các kiểm tra; chưa triển khai Gateway, Auth hay PostgreSQL dùng chung cho toàn hệ thống.
+Broker dùng chung cho Booking, Operations, Tracking và Notification theo hợp đồng V2. Có thể chạy độc lập hoặc chạy web-client, đủ sáu backend và Mailpit từ các repository cạnh nhau bằng [hướng dẫn tích hợp toàn hệ thống](./PLATFORM.md).
+
+Để chạy các service và web-client đã pull: `npm run platform:up`, kiểm tra bằng `npm run platform:check` và `npm run platform:smoke`. Web tại `http://127.0.0.1:5174`, Gateway tại `http://127.0.0.1:8081`; cấu hình local không sửa `.env` hay database Supabase của các service.
 
 ## Khởi động
 
@@ -43,7 +45,7 @@ Mỗi queue chính có hai queue đi kèm: `<queue>.retry` và `<queue>.dlq`; t�
 - Main queue có `x-dead-letter-exchange=restaurant.dlx`, routing key bằng tên queue chính.
 - Retry queue bind `restaurant.retry` với routing key bằng tên queue chính. TTL **5000 ms**, dead-letter qua default exchange `""` trở lại đúng queue chính.
 - DLQ bind `restaurant.dlx` với routing key bằng tên queue chính, không tự hết hạn.
-- Consumer chọn retry có backoff hay đưa vào DLQ bằng confirmed republish; infrastructure không tự đếm số lần retry cho ứng dụng. Booking dùng `x-booking-retry-count`, mặc định 3 lần; các consumer khác cần triển khai tương tự với giới hạn hữu hạn.
+- Consumer đếm retry hữu hạn và republish bằng publisher confirm. Booking dùng `x-booking-retry-count`, Operations dùng `x-operations-retries`, Tracking/Notification dùng `x-retry-count`; mode shared tối đa 3 lần cách 5 giây rồi DLQ.
 - Các service phải khai báo đúng exchange type, durable, queue arguments và TTL này. Không đổi riêng TTL phía service nếu topology chung chưa được migration.
 
 Producer cần persistent messages, mandatory routing và publisher confirms; consumer cần inbox/transaction cùng thay đổi nghiệp vụ, ACK sau commit. Infrastructure cung cấp transport, queue/retry/DLQ; việc chống trùng, chống lùi version và quyết định booking vẫn thuộc các service. Queue classic trên một broker là mô hình cho đồ án, chưa có HA; không cam kết exactly-once hoặc ordering toàn hệ thống.
@@ -127,6 +129,24 @@ Kiểm tra persistence riêng bằng lệnh sau; **lệnh này restart broker c�
 npm run test:restart
 ```
 
-Test gửi message persistent vào vhost riêng, restart broker, rồi kiểm tra message, queue và credentials vẫn tồn tại, không chạy bootstrap lại giữa hai bước. Chưa kiểm thử lifecycle nghiệp vụ đầy đủ của các service chưa có code hoặc triển khai lên VPS.
+Test gửi message persistent vào vhost riêng, restart broker, rồi kiểm tra message, queue và credentials vẫn tồn tại, không chạy bootstrap lại giữa hai bước. `platform:smoke` kiểm tra đủ sáu backend qua web-client, lịch sử Tracking, thông báo/preference và email thật trong Mailpit; chưa triển khai lên VPS.
 
 Tham chiếu triển khai: [RabbitMQ definitions](https://www.rabbitmq.com/docs/definitions), [resource và topic permissions](https://www.rabbitmq.com/docs/access-control).
+
+## Payment deposits
+
+Platform bao gồm `payment-service` (cổng nội bộ 3006, database/payment broker account riêng). Chạy `npm run platform:setup` để bổ sung cấu hình, database và permissions hiện hữu. `generated/platform/settings.env` mặc định `PAYMENT_ENABLED=false`; thêm bank BIN/name, account/holder, SePay HMAC secret, đơn giá và TTL theo [hướng dẫn Payment](../payment-service/README.md), rồi setup/up lại. Không tự bật thu tiền thật. Webhook SePay cần HTTPS ingress công khai. Consumer/payment topology được provision trước khi Booking phát yêu cầu mới.
+
+`platform:smoke` hiện yêu cầu môi trường thanh toán giả lập riêng: `PAYMENT_ENABLED=true`, `PAYMENT_BANK_NAME=Sandbox` cùng bank BIN/tài khoản thử và secret riêng trong settings; chạy setup/up lại rồi đặt `PLATFORM_PAYMENT_SMOKE=true` khi gọi smoke. Script gửi callback HMAC giả lập, kiểm tra chặn confirm trước cọc và xử lý webhook lặp. Guard từ chối dùng ngân hàng live; không chạy trên dữ liệu thu tiền thật.
+
+## Kiểm thử luồng cọc trong stack riêng
+
+```powershell
+npm run payment-test:up
+npm run payment-test:run
+npm run payment-test:stop
+```
+
+Stack có project/network/volumes `restaurant-payment-e2e` riêng, Web `http://127.0.0.1:15179`, Gateway `18089`, PostgreSQL `15549`, Mailpit `18029`. Cấu hình/secret thử được tạo trong `generated/payment-e2e/` (gitignored). Không bật thu tiền trên stack local chính; tài khoản thử là Sandbox, chỉ giả lập callback HMAC. Rate limit được nâng riêng trong stack test để nhiều kịch bản/polling không làm dừng test bằng 429; cấu hình runtime mặc định giữ nguyên.
+
+Lệnh `run` kiểm tra 10 nhóm: Auth/phân quyền, QR/giá/ownership/idempotency, chữ ký giả, webhook đồng thời/trùng, xác nhận/phân bàn/Tracking/email, hủy và yêu cầu hoàn, tiền thiếu/chia nhiều lần, tiền thừa/sai tài khoản/tiền ra, hết hạn/chuyển muộn, và mất RabbitMQ/phục hồi outbox. Trường hợp hết hạn rút ngắn deadline của đúng booking thử trong database riêng; worker/event/HTTP vẫn chạy thật. Báo cáo JSON tại [payment-flow-test](reports/payment-flow-test.json). `stop` dừng các container test và giữ dữ liệu để xem lại; không dừng các stack khác.
