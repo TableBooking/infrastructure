@@ -16,8 +16,8 @@ let currentScenario = '';
 
 async function scenario(name, work) {
   currentScenario = name;
-  await work();
-  report.scenarios.push({ name, result: 'passed' });
+  const evidence = await work();
+  report.scenarios.push({ name, result: 'passed', ...(evidence ? { evidence } : {}) });
   console.log(`PASS ${name}`);
 }
 async function api(method, path, token, body, statuses = [200], extraHeaders = {}) {
@@ -153,6 +153,64 @@ try {
     const review = (await api('GET', '/api/payments/reviews?limit=100', employee)).body;
     assert.ok(review.data.deposits.some(d => d.bookingId === booking.id && d.resolution === 'REFUND_REQUIRED'));
     await callback(transfer(booking.payment)); assert.equal((await deposit(booking.id)).resolution, 'REFUND_REQUIRED');
+  });
+  await scenario('Notification crash does not block bookings, payment, confirmation or tracking; backlog recovers', async () => {
+    const notification = `${config.project}-notification-1`;
+    const broker = `${config.project}-rabbitmq-1`;
+    const brokerEnv = parseEnv(await readFile('.env', 'utf8'));
+    const vhost = brokerEnv.RABBITMQ_VHOST || 'restaurant';
+    const originalPolicy = JSON.parse(docker(['inspect', '--format', '{{json .HostConfig.RestartPolicy}}', notification]));
+    const queueState = () => {
+      const output = docker(['exec', broker, 'rabbitmqctl', 'list_queues', '-p', vhost, 'name', 'messages_ready', 'consumers', '--formatter', 'json']);
+      const queues = JSON.parse(output.slice(output.indexOf('[')));
+      const queue = queues.find(q => q.name === 'notification.lifecycle.q');
+      assert.ok(queue, 'Notification queue must exist independently of its process');
+      return queue;
+    };
+    let row, duringOutage;
+    // Only the isolated stack is affected. Disable auto-restart to hold a real SIGKILL outage.
+    docker(['update', '--restart=no', notification]);
+    try {
+      docker(['kill', '--signal=SIGKILL', notification]);
+      assert.equal(docker(['inspect', '--format', '{{.State.Running}}', notification]), 'false');
+      await until('Notification consumer disconnected', async () => queueState().consumers === 0);
+      const before = queueState().messages_ready;
+      row = await createBooking();
+      await callback(transfer(row.payment));
+      assert.equal((await deposit(row.id)).status, 'PAID');
+      const confirmed = await confirm(row.id);
+      assert.equal(confirmed.state, 'CONFIRMED');
+      await until('Tracking keeps working during Notification outage', async () =>
+        (await api('GET', `/api/tracking/bookings/${row.id}/status`, owner, undefined, [200, 404])).body.state === 'CONFIRMED');
+      duringOutage = await until('Notification durable queue retains new events', async () => {
+        const queue = queueState(); return queue.consumers === 0 && queue.messages_ready >= before + 2 && queue;
+      });
+      assert.equal(docker(['inspect', '--format', '{{.State.Running}}', notification]), 'false');
+    } finally {
+      docker(['start', notification]);
+      const policy = originalPolicy.Name === 'on-failure' && originalPolicy.MaximumRetryCount
+        ? `on-failure:${originalPolicy.MaximumRetryCount}` : originalPolicy.Name || 'no';
+      docker(['update', `--restart=${policy}`, notification]);
+    }
+    const received = await until('Notification catches up and sends confirmation after restart', async () => {
+      let response;
+      try { response = await api('GET', '/api/notifications/mine?limit=100', owner, undefined, [200, 502, 503]); }
+      catch { return false; }
+      if (response.status !== 200) return false;
+      const notifications = response.body.data.filter(n => n.bookingId === row.id);
+      return notifications.some(n => n.type === 'BOOKING_CONFIRMED' && n.deliveryStatus === 'SENT') && notifications;
+    }, 60000);
+    for (const type of ['BOOKING_REQUESTED', 'BOOKING_CONFIRMED']) {
+      assert.equal(received.filter(n => n.type === type).length, 1, `One persisted ${type} notification`);
+    }
+    await until('Notification queue is drained', async () => {
+      const queue = queueState(); return queue.messages_ready === 0 && queue.consumers === 1;
+    });
+    const recovered = queueState();
+    await cancel(row.id);
+    return { fault: 'SIGKILL with auto-restart temporarily disabled', bookingId: row.id,
+      duringOutage: { notificationRunning: false, booking: 'CONFIRMED', payment: 'PAID', tracking: 'CONFIRMED', queue: duringOutage },
+      afterRestart: { queue: recovered, requestedNotifications: 1, confirmedNotifications: 1, confirmationEmail: 'SENT' } };
   });
   await scenario('Underpayment and multiple transfers never silently confirm', async () => {
     const row = await createBooking(); await callback(transfer(row.payment, { transferAmount: 100000 }));

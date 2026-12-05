@@ -2,6 +2,8 @@ FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea
 ARG SERVICE_DIRECTORY
 WORKDIR /app
 COPY ${SERVICE_DIRECTORY}/package*.json ./
+RUN --mount=type=bind,source=${SERVICE_DIRECTORY},target=/service-source \
+    if [ -d /service-source/vendor ]; then cp -R /service-source/vendor ./vendor; fi
 RUN --mount=type=secret,id=npm_ca \
     if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
     npm ci --no-audit --no-fund

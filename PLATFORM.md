@@ -1,6 +1,6 @@
 # Chạy các repository cùng nhau
 
-Overlay [compose.platform.yaml](./compose.platform.yaml) chạy web-client và đủ sáu backend: Auth, API Gateway, Booking, Operations, Tracking, Notification. Web-client gọi Gateway qua Nginx cùng origin; Booking/Operations trao đổi command, Tracking/Notification nhận lifecycle độc lập qua RabbitMQ theo hợp đồng V2. Mailpit nhận email demo trong mạng local.
+Overlay [compose.platform.yaml](./compose.platform.yaml) chạy web-client và 6 domain service và API Gateway: Auth, Booking, Operations, Payment, Tracking, Notification, API Gateway. Web-client gọi Gateway qua Nginx cùng origin; Booking/Operations trao đổi command, Tracking/Notification nhận lifecycle độc lập qua RabbitMQ theo hợp đồng V2. Mailpit nhận email demo trong mạng local.
 
 ## Khởi động
 
@@ -13,6 +13,7 @@ KTHDV/
   auth-service/
   booking-service/
   operations-service/
+  payment-service/
   tracking-service/
   notification-service/
   web-client/
@@ -26,7 +27,7 @@ npm run platform:check
 npm run platform:smoke
 ```
 
-`platform:up` chuẩn bị cấu hình, build frontend và sáu backend từ source, chạy provisioning/migration/seed, đợi bootstrap RabbitMQ và toàn bộ service healthy. Không cần chạy riêng Compose của từng repository hoặc cài npm dependencies trên host cho các lệnh platform. Chạy lại nâng cấp volume PostgreSQL hiện có mà không reset database hoặc purge backlog.
+`platform:up` chuẩn bị cấu hình, build frontend, sáu domain service và Gateway từ source, chạy provisioning/migration/seed, đợi bootstrap RabbitMQ và toàn bộ service healthy. Không cần chạy riêng Compose của từng repository hoặc cài npm dependencies trên host cho các lệnh platform. Chạy lại nâng cấp volume PostgreSQL hiện có mà không reset database hoặc purge backlog.
 
 | Thành phần | Truy cập |
 | --- | --- |
@@ -50,6 +51,11 @@ flowchart LR
     Gateway -->|HTTP /api/auth, /api/users| Auth
     Gateway -->|HTTP /api/bookings| Booking
     Gateway -->|HTTP catalog, /api/operations| Operations
+    Gateway -->|HTTP /api/payments| Payment
+    SePay -->|HTTPS tunnel + HMAC| Gateway
+    RabbitMQ -->|booking/state| Payment
+    Payment -->|deposit-updated| RabbitMQ
+    RabbitMQ -->|deposit-updated| Operations
     Gateway -->|HTTP /api/tracking| Tracking
     Gateway -->|HTTP /api/notifications| Notification
     Booking -->|requested, cancel-requested| RabbitMQ
@@ -62,9 +68,9 @@ flowchart LR
 ```
 
 - Auth ký JWT RS256; Gateway và mọi resource service dùng cùng public key, issuer và audience. Private key chỉ mount vào Auth runtime. Setup tái sử dụng key trong [auth-service/keys](../auth-service/keys/), tạo bằng script của Auth nếu chưa có, từ chối key không khớp.
-- Năm database `auth_db`, `booking_db`, `operations_db`, `tracking_db`, `notification_db` có role/mật khẩu riêng, không cho runtime role kết nối database của service khác. Cùng dùng PostgreSQL local với volume `platform_postgres_data`. Operations, Tracking, Notification giữ xác minh TLS/CA.
+- Sáu database `auth_db`, `booking_db`, `operations_db`, `payment_db`, `tracking_db`, `notification_db` có role/mật khẩu riêng, không cho runtime role kết nối database của service khác. Cùng dùng PostgreSQL local với volume `platform_postgres_data`. Operations, Tracking, Notification giữ xác minh TLS/CA.
 - Tracking và Notification có `*_app` cho runtime, `*_migrator` cho migration. Runtime không nhận credentials migrator, không được ghi migration metadata hoặc sửa inbox đã xử lý; history Tracking append-only. Job [postgres-databases](./postgres/002-observer-databases.sql) bổ sung role/database/schema trên cả volume cũ, giữ mật khẩu có sẵn và từ chối nhận database sai owner.
-- Bốn consumer dùng đúng tài khoản RabbitMQ của mình. Infrastructure provision đủ 12 queue trước; mỗi service chỉ redeclare queue thuộc quyền của mình. Tracking/Notification dùng `MQ_TOPOLOGY_MODE=shared`, `MQ_RETRY_DELAYS_MS=5000,5000,5000`, tối đa 3 retry. Exchange retry/DLX là `direct`, routing key retry/DLQ bằng tên queue chính. Chế độ `standalone` mặc định của hai repo vẫn giữ lịch retry riêng cũ.
+- Năm consumer dùng đúng tài khoản RabbitMQ của mình. Infrastructure provision đủ 15 queue trước; mỗi service chỉ redeclare queue thuộc quyền của mình. Tracking/Notification dùng `MQ_TOPOLOGY_MODE=shared`, `MQ_RETRY_DELAYS_MS=5000,5000,5000`, tối đa 3 retry. Exchange retry/DLX là `direct`, routing key retry/DLQ bằng tên queue chính. Chế độ `standalone` mặc định của hai repo vẫn giữ lịch retry riêng cũ.
 - Booking dùng request ID do Gateway tạo làm correlation ID cho response và event.
 - Cấu hình sinh trong [generated/platform/](./generated/platform/) được Git bỏ qua. Không sửa file `.env` của từng service, không kết nối/ghi vào Supabase có sẵn. Mật khẩu database được seed khi volume local mới tạo; muốn xoay mật khẩu trên volume hiện có phải cập nhật role PostgreSQL trước, không chỉ đổi settings.
 - [Dockerfile tích hợp](./docker/service.Dockerfile) dùng Node 24 pin digest, build theo lockfile, runtime user `node`. Build context loại khóa, env và dependencies của host. CA của hệ điều hành được đưa vào bước npm dưới dạng BuildKit secret; vẫn xác minh TLS.
@@ -73,7 +79,7 @@ flowchart LR
 
 Kịch bản test theo từng vai trò, các nhánh trạng thái và kết quả mong đợi: [Flow kiểm thử toàn bộ hệ thống](./TESTING.md).
 
-`platform:check` kiểm tra health của mười container đang chạy, HTTP Gateway, frontend, SPA fallback, API proxy và Mailpit. Readiness Tracking/Notification kiểm tra cả database và consumer RabbitMQ. `platform:smoke` gửi API qua web-client/Nginx, đăng nhập Auth thật với CUSTOMER/STAFF/MANAGER và tạo fixture local để kiểm tra:
+`platform:check` kiểm tra health của mười một container đang chạy, HTTP Gateway, frontend, SPA fallback, API proxy và Mailpit. Readiness Tracking/Notification kiểm tra cả database và consumer RabbitMQ. `platform:smoke` gửi API qua web-client/Nginx, đăng nhập Auth thật với CUSTOMER/STAFF/MANAGER và tạo fixture local để kiểm tra:
 
 - JWT, cookie refresh/rotation/logout qua proxy, RBAC và ownership.
 - Concurrent idempotency, xung đột payload và correlation ID.
@@ -83,7 +89,7 @@ Kịch bản test theo từng vai trò, các nhánh trạng thái và kết qu�
 - Thông báo in-app, số chưa đọc, read/read-all; không sinh thông báo lifecycle mới khi hủy bị từ chối.
 - Ba email REQUESTED/CONFIRMED/CANCELLED thực sự có trong Mailpit. Smoke đợi email từng trạng thái trước khi chuyển tiếp; worker có thể bỏ qua email cũ nếu sự kiện mới hơn đã đến.
 - Lưu và áp dụng snapshot tùy chọn email/in-app cho sự kiện mới. Tắt thông báo không chặn Tracking hoặc Booking.
-- Bốn account AMQP riêng; TLS xác minh CA; runtime/migrator và database được cô lập.
+- Năm account AMQP riêng; TLS xác minh CA; runtime/migrator và database được cô lập.
 
 Smoke giữ fixture để xem lại, không purge queue. Luồng hiện dùng bàn seed `T02` và ngày tương lai. Nếu chạy smoke liên tục trong một phút có thể chạm rate limit Auth của Gateway; chờ cửa sổ giới hạn rồi chạy lại.
 
@@ -108,3 +114,7 @@ docker compose --env-file .env --env-file generated/platform/compose.env `
 Frontend bật timeline và thông báo mặc định; dữ liệu từ các service thật, không giả lập thành công khi API lỗi. Các sự kiện đã nằm trong queue trước khi cài consumer được xử lý khi Tracking/Notification khởi động. Tùy chọn notification chỉ áp dụng cho sự kiện mới, không sửa các job cũ.
 
 Đây là môi trường tích hợp local với HTTP trên loopback và một broker. Email được Mailpit thu lại để xem thử, không gửi ra hộp thư bên ngoài. Gửi thật cần SMTP provider; production cần HTTPS, secrets và chính sách vận hành riêng. Chưa triển khai lên VPS hoặc cấu hình HA.
+
+## Contract và kiểm thử mới
+
+Xem [MICROSERVICES.md](./MICROSERVICES.md) về shared contracts, database ownership và failure isolation; [SEPAY-LOCAL-TESTING.md](./SEPAY-LOCAL-TESTING.md) về tài khoản ngân hàng/webhook riêng cho mỗi máy. Dùng `payment-test:*` khi kiểm tra luồng có đặt cọc; `platform:smoke` là luồng baseline và không thay thế kiểm thử Payment.

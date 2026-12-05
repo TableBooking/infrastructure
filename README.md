@@ -1,6 +1,6 @@
 # RabbitMQ Infrastructure
 
-Broker dùng chung cho Booking, Operations, Tracking và Notification theo hợp đồng V2. Có thể chạy độc lập hoặc chạy web-client, đủ sáu backend và Mailpit từ các repository cạnh nhau bằng [hướng dẫn tích hợp toàn hệ thống](./PLATFORM.md).
+Broker dùng chung cho Booking, Operations, Payment, Tracking và Notification theo hợp đồng V2. Có thể chạy độc lập hoặc chạy web-client, sáu domain service và API Gateway và Mailpit từ các repository cạnh nhau bằng [hướng dẫn tích hợp toàn hệ thống](./PLATFORM.md).
 
 Để chạy các service và web-client đã pull: `npm run platform:up`, kiểm tra bằng `npm run platform:check` và `npm run platform:smoke`. Web tại `http://127.0.0.1:5174`, Gateway tại `http://127.0.0.1:8081`; cấu hình local không sửa `.env` hay database Supabase của các service.
 
@@ -35,12 +35,13 @@ Có thể sửa port, vhost, network và tên tài khoản trong `.env` trước
 
 | Queue chính | Routing keys từ `restaurant.events` |
 | --- | --- |
-| `operations.requests.q` | `booking.requested.v1`, `booking.cancel-requested.v1` |
+| `operations.requests.q` | `booking.requested.v1`, `booking.cancel-requested.v1`, `payment.deposit-updated.v1` |
 | `booking.lifecycle.q` | `booking.state-changed.v1`, `booking.cancellation-rejected.v1` |
+| `payment.lifecycle.q` | `booking.requested.v1`, `booking.state-changed.v1` |
 | `tracking.lifecycle.q` | `booking.state-changed.v1` |
 | `notification.lifecycle.q` | `booking.state-changed.v1` |
 
-Mỗi queue chính có hai queue đi kèm: `<queue>.retry` và `<queue>.dlq`; tổng cộng **12 queue durable classic và 14 binding**. Queue được provision ngay cả khi consumer chưa chạy, nên Tracking và Notification giữ các bản sao riêng và tích backlog độc lập.
+Mỗi queue chính có hai queue đi kèm: `<queue>.retry` và `<queue>.dlq`; tổng cộng **15 queue durable classic và 19 binding**. Queue được provision ngay cả khi consumer chưa chạy, nên Tracking và Notification giữ các bản sao riêng và tích backlog độc lập.
 
 - Main queue có `x-dead-letter-exchange=restaurant.dlx`, routing key bằng tên queue chính.
 - Retry queue bind `restaurant.retry` với routing key bằng tên queue chính. TTL **5000 ms**, dead-letter qua default exchange `""` trở lại đúng queue chính.
@@ -56,6 +57,7 @@ Producer cần persistent messages, mandatory routing và publisher confirms; co
 | --- | --- | --- |
 | Booking | requested, cancel-requested | `booking.lifecycle.q` |
 | Operations | state-changed, cancellation-rejected | `operations.requests.q` |
+| Payment | deposit-updated | `payment.lifecycle.q` |
 | Tracking | Không publish domain event | `tracking.lifecycle.q` |
 | Notification | Không publish domain event | `notification.lifecycle.q` |
 
@@ -72,6 +74,8 @@ generated/tracking.host.env
 generated/tracking.docker.env
 generated/notification.host.env
 generated/notification.docker.env
+generated/payment.host.env
+generated/payment.docker.env
 ```
 
 Các file chứa `RABBITMQ_URL` đã encode username/password/vhost, `RABBIT_RETRY_DELAY_MS=5000` và tên network. Chỉ phân phối file của đúng service qua kênh quản lý secrets của nhóm. File `.env`, thư mục generated và node_modules được Git ignore; setup không in mật khẩu/URL có credentials.
@@ -149,4 +153,14 @@ npm run payment-test:stop
 
 Stack có project/network/volumes `restaurant-payment-e2e` riêng, Web `http://127.0.0.1:15179`, Gateway `18089`, PostgreSQL `15549`, Mailpit `18029`. Cấu hình/secret thử được tạo trong `generated/payment-e2e/` (gitignored). Không bật thu tiền trên stack local chính; tài khoản thử là Sandbox, chỉ giả lập callback HMAC. Rate limit được nâng riêng trong stack test để nhiều kịch bản/polling không làm dừng test bằng 429; cấu hình runtime mặc định giữ nguyên.
 
-Lệnh `run` kiểm tra 10 nhóm: Auth/phân quyền, QR/giá/ownership/idempotency, chữ ký giả, webhook đồng thời/trùng, xác nhận/phân bàn/Tracking/email, hủy và yêu cầu hoàn, tiền thiếu/chia nhiều lần, tiền thừa/sai tài khoản/tiền ra, hết hạn/chuyển muộn, và mất RabbitMQ/phục hồi outbox. Trường hợp hết hạn rút ngắn deadline của đúng booking thử trong database riêng; worker/event/HTTP vẫn chạy thật. Báo cáo JSON tại [payment-flow-test](reports/payment-flow-test.json). `stop` dừng các container test và giữ dữ liệu để xem lại; không dừng các stack khác.
+Lệnh `run` kiểm tra 11 nhóm: Auth/phân quyền, QR/giá/ownership/idempotency, chữ ký giả, webhook đồng thời/trùng, xác nhận/phân bàn/Tracking/email, hủy và yêu cầu hoàn, tiền thiếu/chia nhiều lần, tiền thừa/sai tài khoản/tiền ra, hết hạn/chuyển muộn, Notification SIGKILL/phục hồi backlog, và mất RabbitMQ/phục hồi outbox. Trường hợp hết hạn rút ngắn deadline của đúng booking thử trong database riêng; worker/event/HTTP vẫn chạy thật. Báo cáo JSON tại [payment-flow-test](reports/payment-flow-test.json). `stop` dừng các container test và giữ dữ liệu để xem lại; không dừng các stack khác.
+
+## Shared contracts và demo SePay
+
+Năm service RabbitMQ sử dụng `@tablebooking/contracts` 1.0.0, phân phối trong `vendor/` từng repo và khóa checksum bằng lockfile. Docker build không cần mount thư mục shared-contracts hoặc cấp GitHub token. Xem [ranh giới service](./MICROSERVICES.md) và [hướng dẫn SePay/tunnel cho máy mới](./SEPAY-LOCAL-TESTING.md).
+
+Bộ `npm run payment-test:run` có fault injection SIGKILL Notification trên stack `restaurant-payment-e2e`, kiểm tra booking/payment/confirmation/tracking vẫn hoạt động và queue được xử lý sau restart. Chỉ chạy sau `npm run payment-test:up`; kết quả tại `reports/payment-flow-test.json`. Không chạy test này trên stack nhận tiền thật.
+
+## Cấu hình env đầy đủ
+
+Xem [ENVIRONMENT.md](./ENVIRONMENT.md) và [template settings](./config/platform.settings.env.example). Setup sinh riêng mật khẩu và toàn bộ env cho từng service; env thực tế không được commit.

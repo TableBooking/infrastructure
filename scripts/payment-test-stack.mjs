@@ -34,7 +34,7 @@ if (command === 'up') {
     postgres: { ports: [`127.0.0.1:${config.pgPort}:5432`] },
     auth: { environment: { CORS_ORIGINS: origins } },
     gateway: { environment: { RATE_LIMIT_MAX: '10000', AUTH_RATE_LIMIT_MAX: '1000', CORS_ORIGINS: origins } },
-    payment: { environment: { PAYMENT_ENABLED: 'true', PAYMENT_BANK_BIN: '970422', PAYMENT_BANK_NAME: 'Sandbox',
+    payment: { environment: { PAYMENT_ENABLED: 'true', DEPOSIT_PER_GUEST_VND: '50000', PAYMENT_BANK_BIN: '970422', PAYMENT_BANK_NAME: 'Sandbox',
       PAYMENT_ACCOUNT_NUMBER: '000000000', PAYMENT_ACCOUNT_NAME: 'LOCAL TEST ONLY', SEPAY_WEBHOOK_SECRET: config.secret } },
     'payment-migrate': { environment: { PAYMENT_ENABLED: 'false' } },
   } };

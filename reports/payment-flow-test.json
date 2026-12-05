@@ -1,5 +1,5 @@
 {
-  "startedAt": "2026-11-28T11:38:00.672Z",
+  "startedAt": "2026-12-05T09:05:33.726Z",
   "scope": "Real HTTP services, PostgreSQL, RabbitMQ and SMTP; simulated signed bank callbacks",
   "scenarios": [
     {
@@ -27,6 +27,35 @@
       "result": "passed"
     },
     {
+      "name": "Notification crash does not block bookings, payment, confirmation or tracking; backlog recovers",
+      "result": "passed",
+      "evidence": {
+        "fault": "SIGKILL with auto-restart temporarily disabled",
+        "bookingId": "283c5a4d-6be5-43b8-96cb-77d6a56d11d8",
+        "duringOutage": {
+          "notificationRunning": false,
+          "booking": "CONFIRMED",
+          "payment": "PAID",
+          "tracking": "CONFIRMED",
+          "queue": {
+            "name": "notification.lifecycle.q",
+            "consumers": 0,
+            "messages_ready": 2
+          }
+        },
+        "afterRestart": {
+          "queue": {
+            "name": "notification.lifecycle.q",
+            "consumers": 1,
+            "messages_ready": 0
+          },
+          "requestedNotifications": 1,
+          "confirmedNotifications": 1,
+          "confirmationEmail": "SENT"
+        }
+      }
+    },
+    {
       "name": "Underpayment and multiple transfers never silently confirm",
       "result": "passed"
     },
@@ -44,5 +73,5 @@
     }
   ],
   "result": "passed",
-  "finishedAt": "2026-11-28T11:38:26.849Z"
+  "finishedAt": "2026-12-05T09:06:33.482Z"
 }
