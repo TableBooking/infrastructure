@@ -16,7 +16,7 @@ Cập nhật 05/12/2026 cho bản tích hợp local. Đây là mô tả hiện t
 
 Các repo/service build thành image riêng. Auth giữ private key; backend và Gateway chỉ xác minh public key. Backend vẫn kiểm tra role/ownership của mình, không chỉ dựa vào Gateway. Service không import NestJS module/entity/repository của service khác.
 
-Môi trường local dùng một PostgreSQL instance nhưng có 6 database và tài khoản riêng. Runtime không JOIN/ghi DB của service khác. Tracking/Notification còn tách role migration và runtime. Đây là cô lập logic, chưa phải hạ tầng database HA riêng cho mỗi service.
+Booking và Payment kết nối PostgreSQL Supabase bằng URI riêng; mặc định dùng schema `booking` và `payment` để có thể cùng project mà không trùng bảng hoặc lịch sử migration. Hai schema cùng dùng một tài khoản quản trị không phải ranh giới phân quyền; dùng project/tài khoản riêng nếu cần cô lập quyền truy cập. Auth, Operations, Tracking và Notification dùng database/tài khoản PostgreSQL local riêng. Runtime không JOIN/ghi DB của service khác. Tracking/Notification còn tách role migration và runtime.
 
 ## Shared contracts không biến hệ thống thành monolith
 

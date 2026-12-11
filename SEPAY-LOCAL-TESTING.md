@@ -70,7 +70,7 @@ Setup tạo các file riêng trên máy, bao gồm:
 
 Chỉ sửa **`generated/platform/settings.env`** khi chạy theo bộ platform. Không điền secret vào `.env.example`. Không sửa riêng `generated/platform/payment.env`: lần setup sau sẽ sinh lại và ghi đè thay đổi đó.
 
-Bộ platform dùng PostgreSQL local riêng cho từng service. Không cần Supabase để test theo hướng dẫn này. Không chép DATABASE_URL hoặc mật khẩu database của người khác vào bộ local.
+Bộ platform dùng Supabase PostgreSQL cho Booking và Payment; điền `BOOKING_DATABASE_URL`/`PAYMENT_DATABASE_URL` theo [ENVIRONMENT.md](ENVIRONMENT.md). Các service còn lại vẫn dùng PostgreSQL local. Stack `payment-test:up` dùng database local độc lập cho callback giả lập. Không chép DATABASE_URL hoặc mật khẩu database của người khác vào cấu hình của mình.
 
 ## 4. Tạo tài khoản SePay và liên kết ngân hàng
 

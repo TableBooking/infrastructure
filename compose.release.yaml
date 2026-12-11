@@ -1,0 +1,142 @@
+{
+  "name": "dinnerdeserve-release",
+  "services": {
+    "auth": {
+      "image": "tientran05/dinnerdeserve:auth-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/service.Dockerfile",
+        "args": {
+          "SERVICE_DIRECTORY": "auth-service"
+        },
+        "secrets": [
+          "npm_ca"
+        ]
+      }
+    },
+    "operations": {
+      "image": "tientran05/dinnerdeserve:operations-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/service.Dockerfile",
+        "args": {
+          "SERVICE_DIRECTORY": "operations-service"
+        },
+        "secrets": [
+          "npm_ca"
+        ]
+      }
+    },
+    "booking": {
+      "image": "tientran05/dinnerdeserve:booking-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/service.Dockerfile",
+        "args": {
+          "SERVICE_DIRECTORY": "booking-service"
+        },
+        "secrets": [
+          "npm_ca"
+        ]
+      }
+    },
+    "payment": {
+      "image": "tientran05/dinnerdeserve:payment-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/service.Dockerfile",
+        "args": {
+          "SERVICE_DIRECTORY": "payment-service"
+        },
+        "secrets": [
+          "npm_ca"
+        ]
+      }
+    },
+    "tracking": {
+      "image": "tientran05/dinnerdeserve:tracking-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/service.Dockerfile",
+        "args": {
+          "SERVICE_DIRECTORY": "tracking-service"
+        },
+        "secrets": [
+          "npm_ca"
+        ]
+      }
+    },
+    "notification": {
+      "image": "tientran05/dinnerdeserve:notification-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/service.Dockerfile",
+        "args": {
+          "SERVICE_DIRECTORY": "notification-service"
+        },
+        "secrets": [
+          "npm_ca"
+        ]
+      }
+    },
+    "gateway": {
+      "image": "tientran05/dinnerdeserve:gateway-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/service.Dockerfile",
+        "args": {
+          "SERVICE_DIRECTORY": "Api-gateway"
+        },
+        "secrets": [
+          "npm_ca"
+        ]
+      }
+    },
+    "web": {
+      "image": "tientran05/dinnerdeserve:web-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/web.Dockerfile",
+        "args": {
+          "SERVICE_DIRECTORY": "web-client"
+        },
+        "secrets": [
+          "npm_ca"
+        ]
+      }
+    },
+    "setup": {
+      "image": "tientran05/dinnerdeserve:setup-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/manager-setup.Dockerfile"
+      }
+    },
+    "postgres": {
+      "image": "tientran05/dinnerdeserve:postgres-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/manager-postgres.Dockerfile"
+      }
+    },
+    "rabbitmq": {
+      "image": "tientran05/dinnerdeserve:rabbitmq-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/manager-rabbitmq.Dockerfile"
+      }
+    },
+    "mailpit": {
+      "image": "tientran05/dinnerdeserve:mailpit-20261212.1",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/manager-mailpit.Dockerfile"
+      }
+    }
+  },
+  "secrets": {
+    "npm_ca": {
+      "file": "./generated/platform/npm-ca.pem"
+    }
+  }
+}

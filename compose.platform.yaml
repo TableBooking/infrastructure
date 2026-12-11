@@ -15,6 +15,7 @@ x-auth: &auth
     <<: *build
     args: { SERVICE_DIRECTORY: auth-service }
   env_file: ./generated/platform/auth.env
+  secrets: [auth_db_ca]
   networks: [backend]
 
 x-operations: &operations
@@ -23,7 +24,7 @@ x-operations: &operations
     <<: *build
     args: { SERVICE_DIRECTORY: operations-service }
   env_file: ./generated/platform/operations.env
-  secrets: [auth_public_key, platform_db_ca]
+  secrets: [auth_public_key, platform_db_ca, operations_db_ca]
   networks: [backend]
 
 x-tracking: &tracking
@@ -50,7 +51,7 @@ x-booking: &booking
     <<: *build
     args: { SERVICE_DIRECTORY: booking-service }
   env_file: ./generated/platform/booking.env
-  secrets: [auth_public_key]
+  secrets: [auth_public_key, booking_db_ca]
   networks: [backend]
 
 x-payment: &payment
@@ -59,7 +60,7 @@ x-payment: &payment
     <<: *build
     args: { SERVICE_DIRECTORY: payment-service }
   env_file: ./generated/platform/payment.env
-  secrets: [auth_public_key]
+  secrets: [auth_public_key, payment_db_ca]
   networks: [backend]
 
 services:
@@ -165,7 +166,7 @@ services:
 
   auth:
     <<: *auth
-    secrets: [auth_private_key]
+    secrets: [auth_private_key, auth_db_ca]
     depends_on:
       auth-migrate: { condition: service_completed_successfully }
       platform-manager: { condition: service_completed_successfully }
@@ -178,8 +179,6 @@ services:
   booking-migrate:
     <<: *booking
     command: ["node", "dist/database/migrate.js"]
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: "no"
 
   booking:
@@ -196,8 +195,6 @@ services:
   payment-migrate:
     <<: *payment
     command: ["node", "dist/database/migrate.js"]
-    depends_on:
-      postgres-databases: { condition: service_completed_successfully }
     restart: "no"
 
   payment:
@@ -211,11 +208,18 @@ services:
     init: true
     restart: unless-stopped
 
+  operations-provision:
+    <<: *operations
+    command: ["node", "/opt/platform/operations-schema.mjs"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
   operations-migrate:
     <<: *operations
     command: ["node", "dist/database/cli.js", "migrate"]
     depends_on:
-      postgres: { condition: service_healthy }
+      operations-provision: { condition: service_completed_successfully }
     restart: "no"
 
   operations-seed:
@@ -274,6 +278,14 @@ services:
     restart: unless-stopped
 
 secrets:
+  auth_db_ca:
+    file: ${AUTH_DB_SSL_CA_FILE:?Run npm run platform:setup first}
+  operations_db_ca:
+    file: ${OPERATIONS_DB_SSL_CA_FILE:?Run npm run platform:setup first}
+  booking_db_ca:
+    file: ${BOOKING_DB_SSL_CA_FILE:?Run npm run platform:setup first}
+  payment_db_ca:
+    file: ${PAYMENT_DB_SSL_CA_FILE:?Run npm run platform:setup first}
   auth_private_key:
     file: ${AUTH_PRIVATE_KEY_FILE:?Run npm run platform:setup first}
   auth_public_key:
@@ -285,7 +297,7 @@ secrets:
   postgres_server_cert:
     file: ./generated/platform/pki/server.crt
   npm_ca:
-    file: ./generated/platform/build-ca.pem
+    file: ./generated/platform/npm-ca.pem
 volumes:
   platform_postgres_data:
   platform_mailpit_data:

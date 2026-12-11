@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import { createHmac, randomBytes, randomUUID, randomInt } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { parseEnv } from 'node:util';
 import { loadConfig } from './config.mjs';
 import { encode, managementClient } from './management.mjs';
 import { checkPlatform } from './platform-check.mjs';
 import { dockerPlatform } from './platform.mjs';
+import { platformDirectory } from './platform-setup.mjs';
 
 // This exercises the real services and their own JWTs; no synthetic domain events.
 // Fixtures remain in the dedicated local integration databases for inspection.
@@ -206,10 +210,21 @@ async function smoke() {
   const database = JSON.parse(tls.stdout.trim());
   assert.equal(database.clientTls, true, 'Operations database transport must use TLS');
   assert.equal(database.certificateVerified, true, 'Operations must verify the database certificate');
-  const isolation = dockerPlatform(['exec', '-T', 'booking', 'node', '-e',
-    "const {Client}=require('pg');const u=new URL(process.env.DATABASE_URL);u.pathname='/auth_db';const c=new Client({connectionString:u.href});c.connect().then(()=>{process.exitCode=1}).catch(e=>{if(e.code!=='42501')process.exitCode=1}).finally(()=>c.end());"],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  assert.equal(isolation.status, 0, 'Booking database credentials must not access Auth database');
+  for (const role of ['booking', 'payment']) {
+    const result = dockerPlatform(['exec', '-T', role, 'node', '-e',
+      "const{Client}=require('pg');const{databaseConnection}=require('./dist/database/connection');const c=new Client({connectionString:databaseConnection().url});c.connect().then(()=>c.query('SELECT current_schema() AS schema')).then(r=>console.log(JSON.stringify({...r.rows[0],tls:c.connection.stream.encrypted===true,verified:c.connection.stream.authorized===true}))).catch(()=>{console.error('Database connection check failed');process.exitCode=1}).finally(()=>c.end());"],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const database = JSON.parse(result.stdout.trim());
+    const runtime = parseEnv(await readFile(join(platformDirectory, `${role}.env`), 'utf8'));
+    assert.equal(database.schema, runtime.DB_SCHEMA || 'public');
+    if (runtime.DB_SCHEMA) assert.ok(database.tls && database.verified, `${role} must verify Supabase TLS`);
+  }
+  if (!settings.BOOKING_DATABASE_URL) {
+    const isolation = dockerPlatform(['exec', '-T', 'booking', 'node', '-e',
+      "const {Client}=require('pg');const u=new URL(process.env.DATABASE_URL);u.pathname='/auth_db';const c=new Client({connectionString:u.href});c.connect().then(()=>{process.exitCode=1}).catch(e=>{if(e.code!=='42501')process.exitCode=1}).finally(()=>c.end());"],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    assert.equal(isolation.status, 0, 'Booking database credentials must not access Auth database');
+  }
   for (const role of ['tracking', 'notification']) {
     const result = dockerPlatform(['exec', '-T', role, 'node', '--input-type=module', '-e',
       "import pg from'pg';import{readFileSync}from'node:fs';const role=process.argv[1];const c=new pg.Client({connectionString:process.env.DATABASE_URL,ssl:{rejectUnauthorized:true,ca:readFileSync(process.env.DB_SSL_CA_PATH,'utf8')}});await c.connect();const{rows:[r]}=await c.query(\"SELECT current_user AS name,has_database_privilege(current_user,'auth_db','CONNECT') AS foreign_database,has_table_privilege(current_user,$1,'INSERT') AS migration_write\",[role+'.schema_migrations']);const s=c.connection.stream;console.log(JSON.stringify({...r,tls:s.encrypted===true,verified:s.authorized===true,migratorCredentials:!!process.env.MIGRATION_DATABASE_URL}));await c.end();", role],

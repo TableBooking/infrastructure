@@ -17,6 +17,8 @@
     "payment-test:stop": "node scripts/payment-test-stack.mjs stop",
     "platform:status": "node scripts/platform.mjs status",
     "platform:stop": "node scripts/platform.mjs stop",
+    "manager:build": "node scripts/manager-release.mjs build",
+    "manager:push": "node scripts/manager-release.mjs push",
     "check": "node scripts/check.mjs",
     "test": "node --test test/*.test.mjs",
     "test:integration": "node --test --test-concurrency=1 test/*.integration.mjs",

@@ -3,4 +3,8 @@ node_modules/
 .env.*
 !.env.example
 generated/
+.local-archive/
+manager/settings.env
+manager/runtime/
+manager/certs/
 *.log

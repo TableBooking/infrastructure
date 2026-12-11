@@ -27,6 +27,8 @@ npm run platform:check
 npm run platform:smoke
 ```
 
+Trước lần chạy đầu, điền `BOOKING_DATABASE_URL` và `PAYMENT_DATABASE_URL` vào `generated/platform/settings.env` theo [hướng dẫn cấu hình Supabase](ENVIRONMENT.md). Booking/Payment dùng PostgreSQL Supabase qua Direct hoặc Session pooler; TLS xác minh certificate/hostname, schema mặc định `booking` và `payment`.
+
 `platform:up` chuẩn bị cấu hình, build frontend, sáu domain service và Gateway từ source, chạy provisioning/migration/seed, đợi bootstrap RabbitMQ và toàn bộ service healthy. Không cần chạy riêng Compose của từng repository hoặc cài npm dependencies trên host cho các lệnh platform. Chạy lại nâng cấp volume PostgreSQL hiện có mà không reset database hoặc purge backlog.
 
 | Thành phần | Truy cập |
@@ -68,11 +70,11 @@ flowchart LR
 ```
 
 - Auth ký JWT RS256; Gateway và mọi resource service dùng cùng public key, issuer và audience. Private key chỉ mount vào Auth runtime. Setup tái sử dụng key trong [auth-service/keys](../auth-service/keys/), tạo bằng script của Auth nếu chưa có, từ chối key không khớp.
-- Sáu database `auth_db`, `booking_db`, `operations_db`, `payment_db`, `tracking_db`, `notification_db` có role/mật khẩu riêng, không cho runtime role kết nối database của service khác. Cùng dùng PostgreSQL local với volume `platform_postgres_data`. Operations, Tracking, Notification giữ xác minh TLS/CA.
+- Booking và Payment dùng các URI Supabase riêng trong settings; có thể cùng project với hai schema riêng hoặc hai project. Auth, Operations, Tracking, Notification dùng database/role local riêng trong volume `platform_postgres_data`; Operations, Tracking, Notification giữ xác minh TLS/CA. Database Booking/Payment local cũ được giữ nguyên và vẫn phục vụ stack kiểm thử độc lập, không được dùng làm fallback khi thiếu URI Supabase.
 - Tracking và Notification có `*_app` cho runtime, `*_migrator` cho migration. Runtime không nhận credentials migrator, không được ghi migration metadata hoặc sửa inbox đã xử lý; history Tracking append-only. Job [postgres-databases](./postgres/002-observer-databases.sql) bổ sung role/database/schema trên cả volume cũ, giữ mật khẩu có sẵn và từ chối nhận database sai owner.
 - Năm consumer dùng đúng tài khoản RabbitMQ của mình. Infrastructure provision đủ 15 queue trước; mỗi service chỉ redeclare queue thuộc quyền của mình. Tracking/Notification dùng `MQ_TOPOLOGY_MODE=shared`, `MQ_RETRY_DELAYS_MS=5000,5000,5000`, tối đa 3 retry. Exchange retry/DLX là `direct`, routing key retry/DLQ bằng tên queue chính. Chế độ `standalone` mặc định của hai repo vẫn giữ lịch retry riêng cũ.
 - Booking dùng request ID do Gateway tạo làm correlation ID cho response và event.
-- Cấu hình sinh trong [generated/platform/](./generated/platform/) được Git bỏ qua. Không sửa file `.env` của từng service, không kết nối/ghi vào Supabase có sẵn. Mật khẩu database được seed khi volume local mới tạo; muốn xoay mật khẩu trên volume hiện có phải cập nhật role PostgreSQL trước, không chỉ đổi settings.
+- Cấu hình sinh trong [generated/platform/](./generated/platform/) được Git bỏ qua. Sửa URI Supabase trong `settings.env`, không sửa runtime env được sinh tự động. Migration tạo bảng trong schema đã chọn; thay URI không tự chuyển dữ liệu từ local. Mật khẩu database local được seed khi volume mới tạo; muốn xoay mật khẩu trên volume hiện có phải cập nhật role PostgreSQL trước, không chỉ đổi settings.
 - [Dockerfile tích hợp](./docker/service.Dockerfile) dùng Node 24 pin digest, build theo lockfile, runtime user `node`. Build context loại khóa, env và dependencies của host. CA của hệ điều hành được đưa vào bước npm dưới dạng BuildKit secret; vẫn xác minh TLS.
 
 ## Kiểm tra và vận hành

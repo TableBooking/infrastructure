@@ -26,7 +26,7 @@ function docker(args) {
   if (result.status !== 0) throw new Error(`Isolated payment stack ${args[0]} failed`);
 }
 if (command === 'up') {
-  await preparePlatform();
+  await preparePlatform({ localDatabases: true });
   await mkdir(directory, { recursive: true });
   await writeFile(`${directory}/test.env`, JSON.stringify(config), { mode: 0o600 });
   const origins = `http://127.0.0.1:${config.webPort},http://127.0.0.1:${config.gatewayPort}`;
@@ -36,7 +36,8 @@ if (command === 'up') {
     gateway: { environment: { RATE_LIMIT_MAX: '10000', AUTH_RATE_LIMIT_MAX: '1000', CORS_ORIGINS: origins } },
     payment: { environment: { PAYMENT_ENABLED: 'true', DEPOSIT_PER_GUEST_VND: '50000', PAYMENT_BANK_BIN: '970422', PAYMENT_BANK_NAME: 'Sandbox',
       PAYMENT_ACCOUNT_NUMBER: '000000000', PAYMENT_ACCOUNT_NAME: 'LOCAL TEST ONLY', SEPAY_WEBHOOK_SECRET: config.secret } },
-    'payment-migrate': { environment: { PAYMENT_ENABLED: 'false' } },
+    'payment-migrate': { environment: { PAYMENT_ENABLED: 'false' }, depends_on: { 'postgres-databases': { condition: 'service_completed_successfully' } } },
+    'booking-migrate': { depends_on: { postgres: { condition: 'service_healthy' } } },
   } };
   // JSON is valid YAML and avoids adding a YAML package solely for test setup.
   await writeFile(`${directory}/override.yaml`, JSON.stringify(override, null, 2), { mode: 0o600 });
