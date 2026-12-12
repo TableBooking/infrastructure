@@ -5,7 +5,7 @@ COPY ${SERVICE_DIRECTORY}/package*.json ./
 RUN --mount=type=bind,source=${SERVICE_DIRECTORY},target=/service-source \
     if [ -d /service-source/vendor ]; then cp -R /service-source/vendor ./vendor; fi
 RUN --mount=type=secret,id=npm_ca \
-    if [ -f /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
+    if [ -s /run/secrets/npm_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/npm_ca; fi; \
     npm ci --no-audit --no-fund
 COPY ${SERVICE_DIRECTORY}/ ./
 RUN mkdir -p migrations contracts && npm run build && npm prune --omit=dev --no-audit --no-fund
@@ -18,5 +18,6 @@ COPY --from=build --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/migrations ./migrations
 COPY --from=build --chown=node:node /app/contracts ./contracts
+COPY infrastructure/scripts/platform-manager.mjs infrastructure/scripts/operations-schema.mjs /opt/platform/
 USER node
 CMD ["node", "dist/main.js"]

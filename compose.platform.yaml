@@ -250,6 +250,6 @@ secrets:
   auth_public_key:
     file: ${AUTH_PUBLIC_KEY_FILE:?Run npm run platform:setup first}
   npm_ca:
-    file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/build-ca.pem
+    file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/npm-ca.pem
 volumes:
   platform_mailpit_data:

@@ -1,0 +1,737 @@
+{
+  "name": "dinnerdeserve",
+  "networks": {
+    "backend": {
+      "driver": "bridge"
+    }
+  },
+  "secrets": {
+    "auth_db_ca": {
+      "file": "./runtime/platform/auth-ca.pem"
+    },
+    "auth_private_key": {
+      "file": "./runtime/auth-keys/auth-private.pem"
+    },
+    "auth_public_key": {
+      "file": "./runtime/auth-keys/auth-public.pem"
+    },
+    "booking_db_ca": {
+      "file": "./runtime/platform/booking-ca.pem"
+    },
+    "notification_db_ca": {
+      "file": "./runtime/platform/notification-ca.pem"
+    },
+    "operations_db_ca": {
+      "file": "./runtime/platform/operations-ca.pem"
+    },
+    "payment_db_ca": {
+      "file": "./runtime/platform/payment-ca.pem"
+    },
+    "tracking_db_ca": {
+      "file": "./runtime/platform/tracking-ca.pem"
+    }
+  },
+  "services": {
+    "auth": {
+      "depends_on": {
+        "auth-migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "platform-manager": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/auth.env",
+          "required": true
+        }
+      ],
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3001/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:auth-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "init": true,
+      "networks": {
+        "backend": null
+      },
+      "restart": "unless-stopped",
+      "secrets": [
+        {
+          "source": "auth_private_key",
+          "target": "/run/secrets/auth_private_key"
+        },
+        {
+          "source": "auth_db_ca",
+          "target": "/run/secrets/auth_db_ca"
+        }
+      ]
+    },
+    "auth-migrate": {
+      "command": [
+        "node",
+        "node_modules/typeorm/cli.js",
+        "migration:run",
+        "-d",
+        "dist/config/data-source.js"
+      ],
+      "env_file": [
+        {
+          "path": "./runtime/platform/auth.env",
+          "required": true
+        }
+      ],
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:auth-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "secrets": [
+        {
+          "source": "auth_db_ca",
+          "target": "/run/secrets/auth_db_ca"
+        }
+      ]
+    },
+    "booking": {
+      "depends_on": {
+        "booking-migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "rabbitmq-init": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/booking.env",
+          "required": true
+        }
+      ],
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3002/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:booking-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "init": true,
+      "networks": {
+        "backend": null
+      },
+      "restart": "unless-stopped",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "booking_db_ca",
+          "target": "/run/secrets/booking_db_ca"
+        }
+      ]
+    },
+    "booking-migrate": {
+      "command": [
+        "node",
+        "dist/database/migrate.js"
+      ],
+      "env_file": [
+        {
+          "path": "./runtime/platform/booking.env",
+          "required": true
+        }
+      ],
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:booking-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "booking_db_ca",
+          "target": "/run/secrets/booking_db_ca"
+        }
+      ]
+    },
+    "gateway": {
+      "depends_on": {
+        "auth": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "booking": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "notification": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "operations": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "payment": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "tracking": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/gateway.env",
+          "required": true
+        }
+      ],
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:gateway-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "init": true,
+      "networks": {
+        "backend": null
+      },
+      "ports": [
+        "127.0.0.1:${PLATFORM_GATEWAY_PORT:-8081}:8080"
+      ],
+      "restart": "unless-stopped",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        }
+      ]
+    },
+    "mailpit": {
+      "environment": {
+        "MP_DATABASE": "/data/mailpit.db",
+        "MP_MAX_MESSAGES": 1000
+      },
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "/mailpit",
+          "readyz"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:mailpit-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "ports": [
+        "127.0.0.1:${PLATFORM_MAILPIT_PORT:-8025}:8025"
+      ],
+      "restart": "unless-stopped",
+      "volumes": [
+        {
+          "source": "platform_mailpit_data",
+          "target": "/data",
+          "type": "volume",
+          "volume": {}
+        }
+      ]
+    },
+    "notification": {
+      "depends_on": {
+        "mailpit": {
+          "condition": "service_healthy",
+          "required": true
+        },
+        "notification-migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "rabbitmq-init": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/notification.env",
+          "required": true
+        }
+      ],
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3005/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:notification-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "init": true,
+      "networks": {
+        "backend": null
+      },
+      "restart": "unless-stopped",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "notification_db_ca",
+          "target": "/run/secrets/notification_db_ca"
+        }
+      ]
+    },
+    "notification-migrate": {
+      "command": [
+        "node",
+        "dist/migrate.js"
+      ],
+      "env_file": [
+        {
+          "path": "./runtime/platform/notification-migrate.env",
+          "required": true
+        }
+      ],
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:notification-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "secrets": [
+        {
+          "source": "notification_db_ca",
+          "target": "/run/secrets/notification_db_ca"
+        }
+      ]
+    },
+    "operations": {
+      "depends_on": {
+        "operations-migrate": {
+          "condition": "service_completed_successfully"
+        },
+        "rabbitmq-init": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/operations.env",
+          "required": true
+        }
+      ],
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3003/api/operations/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:operations-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "init": true,
+      "networks": {
+        "backend": null
+      },
+      "restart": "unless-stopped",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "operations_db_ca",
+          "target": "/run/secrets/operations_db_ca"
+        }
+      ]
+    },
+    "operations-migrate": {
+      "command": [
+        "node",
+        "dist/database/cli.js",
+        "migrate"
+      ],
+      "depends_on": {
+        "operations-provision": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/operations.env",
+          "required": true
+        }
+      ],
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:operations-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "operations_db_ca",
+          "target": "/run/secrets/operations_db_ca"
+        }
+      ]
+    },
+    "operations-provision": {
+      "command": [
+        "node",
+        "/opt/platform/operations-schema.mjs"
+      ],
+      "env_file": [
+        {
+          "path": "./runtime/platform/operations.env",
+          "required": true
+        }
+      ],
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:operations-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "operations_db_ca",
+          "target": "/run/secrets/operations_db_ca"
+        }
+      ]
+    },
+    "payment": {
+      "depends_on": {
+        "payment-migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "rabbitmq-init": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/payment.env",
+          "required": true
+        }
+      ],
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3006/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:payment-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "init": true,
+      "networks": {
+        "backend": null
+      },
+      "restart": "unless-stopped",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "payment_db_ca",
+          "target": "/run/secrets/payment_db_ca"
+        }
+      ]
+    },
+    "payment-migrate": {
+      "command": [
+        "node",
+        "dist/database/migrate.js"
+      ],
+      "env_file": [
+        {
+          "path": "./runtime/platform/payment.env",
+          "required": true
+        }
+      ],
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:payment-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "payment_db_ca",
+          "target": "/run/secrets/payment_db_ca"
+        }
+      ]
+    },
+    "platform-manager": {
+      "command": [
+        "node",
+        "/opt/platform/platform-manager.mjs"
+      ],
+      "depends_on": {
+        "auth-migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/auth.env",
+          "required": true
+        }
+      ],
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:auth-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "secrets": [
+        {
+          "source": "auth_db_ca",
+          "target": "/run/secrets/auth_db_ca"
+        }
+      ]
+    },
+    "rabbitmq": {
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 20,
+        "start_period": "20s",
+        "test": [
+          "CMD-SHELL",
+          "rabbitmq-diagnostics -q check_running && rabbitmq-diagnostics -q check_local_alarms"
+        ],
+        "timeout": "10s"
+      },
+      "hostname": "rabbitmq",
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:rabbitmq-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-file": "3",
+          "max-size": "10m"
+        }
+      },
+      "networks": {
+        "backend": null
+      },
+      "restart": "unless-stopped",
+      "stop_grace_period": "30s",
+      "volumes": [
+        {
+          "source": "rabbitmq_data",
+          "target": "/var/lib/rabbitmq",
+          "type": "volume",
+          "volume": {}
+        }
+      ],
+      "env_file": [
+        {
+          "path": "./runtime/rabbitmq.env",
+          "required": true
+        }
+      ],
+      "ports": [
+        {
+          "target": 15672,
+          "published": "15672",
+          "host_ip": "127.0.0.1",
+          "protocol": "tcp"
+        }
+      ]
+    },
+    "rabbitmq-init": {
+      "command": [
+        "scripts/bootstrap.mjs"
+      ],
+      "depends_on": {
+        "rabbitmq": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/broker.env",
+          "required": true
+        }
+      ],
+      "environment": {
+        "RABBITMQ_MANAGEMENT_URL": "http://rabbitmq:15672"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:setup-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "working_dir": "/bundle/infrastructure",
+      "entrypoint": [
+        "node"
+      ]
+    },
+    "tracking": {
+      "depends_on": {
+        "rabbitmq-init": {
+          "condition": "service_completed_successfully",
+          "required": true
+        },
+        "tracking-migrate": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "env_file": [
+        {
+          "path": "./runtime/platform/tracking.env",
+          "required": true
+        }
+      ],
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3004/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:tracking-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "init": true,
+      "networks": {
+        "backend": null
+      },
+      "restart": "unless-stopped",
+      "secrets": [
+        {
+          "source": "auth_public_key",
+          "target": "/run/secrets/auth_public_key"
+        },
+        {
+          "source": "tracking_db_ca",
+          "target": "/run/secrets/tracking_db_ca"
+        }
+      ]
+    },
+    "tracking-migrate": {
+      "command": [
+        "node",
+        "dist/migrate.js"
+      ],
+      "env_file": [
+        {
+          "path": "./runtime/platform/tracking-migrate.env",
+          "required": true
+        }
+      ],
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:tracking-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "networks": {
+        "backend": null
+      },
+      "restart": "no",
+      "secrets": [
+        {
+          "source": "tracking_db_ca",
+          "target": "/run/secrets/tracking_db_ca"
+        }
+      ]
+    },
+    "web": {
+      "depends_on": {
+        "gateway": {
+          "condition": "service_healthy",
+          "required": true
+        }
+      },
+      "healthcheck": {
+        "interval": "5s",
+        "retries": 30,
+        "start_period": "10s",
+        "test": [
+          "CMD",
+          "wget",
+          "-q",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:8080/healthz"
+        ],
+        "timeout": "3s"
+      },
+      "image": "${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:web-${DINNER_IMAGE_VERSION:-20261212.1}",
+      "init": true,
+      "networks": {
+        "backend": null
+      },
+      "ports": [
+        "127.0.0.1:${PLATFORM_WEB_PORT:-5174}:8080"
+      ],
+      "restart": "unless-stopped"
+    }
+  },
+  "volumes": {
+    "platform_mailpit_data": {},
+    "rabbitmq_data": {}
+  }
+}

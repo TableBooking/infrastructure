@@ -1,10 +1,127 @@
-# RabbitMQ Infrastructure
+# DinnerDeserve Infrastructure
+
+Thư mục này chứa bộ chạy toàn hệ thống từ Docker Hub dành cho manager, cùng các công cụ phát triển từ source và quản lý RabbitMQ. Người mới dùng quy trình manager bên dưới; không cần source các service, Node.js hoặc tự build image.
+
+## Người mới cần gì để chạy dự án?
+
+| Cần chuẩn bị | Chi tiết |
+| --- | --- |
+| Docker | Docker Desktop/Engine có Compose v2 và lệnh `up --wait`. Trên Windows, bật Linux containers. Bản image hiện tại dành cho Linux `amd64`. |
+| Bộ cấu hình manager | Thư mục [manager/](manager/), hoặc giải nén `dinnerdeserve-manager-20261212.1.zip` do người phát hành cung cấp. |
+| 6 URL PostgreSQL Supabase và 2 URI migrator | Sáu service dùng Supabase; Tracking và Notification có login migrator riêng. Mỗi URI chứa username, password và database. |
+| Chứng chỉ CA của database | Nhận file CA từ người phụ trách hoặc tải trong Supabase Database Settings nếu project cần CA riêng. Môi trường hiện tại đã cấu hình CA để xác minh TLS. |
+
+Các image được kéo từ [tientran05/dinnerdeserve trên Docker Hub](https://hub.docker.com/r/tientran05/dinnerdeserve/tags), với tag dạng `auth-20261212.1`, `operations-20261212.1`, `web-20261212.1` và tương tự cho các thành phần còn lại.
+
+### 1. Lấy bộ cấu hình
+
+Nếu đã có repository này, mở PowerShell tại `infrastructure` rồi chuyển vào:
+
+```powershell
+cd manager
+```
+
+Nếu nhận file ZIP, giải nén rồi mở PowerShell ngay trong thư mục chứa `compose.yaml`, `run.ps1` và `settings.env.example`.
+
+Cũng có thể lấy bộ cấu hình trực tiếp từ image. Tạo một thư mục trống, mở PowerShell trong đó rồi chạy:
+
+```powershell
+docker run --rm --mount "type=bind,source=${PWD},target=/deploy" tientran05/dinnerdeserve:setup-20261212.1 init
+```
+
+### 2. Điền các URL Supabase
+
+Chạy từ thư mục bộ manager:
+
+```powershell
+if (-not (Test-Path settings.env)) {
+    Copy-Item settings.env.example settings.env
+}
+notepad settings.env
+```
+
+Điền sáu URI service và hai URI migrator bằng URL PostgreSQL thật của nhóm:
+
+```dotenv
+AUTH_DATABASE_URL=postgresql://USERNAME:PASSWORD@HOST:5432/postgres
+OPERATIONS_DATABASE_URL=postgresql://USERNAME:PASSWORD@HOST:5432/postgres
+BOOKING_DATABASE_URL=postgresql://USERNAME:PASSWORD@HOST:5432/postgres
+PAYMENT_DATABASE_URL=postgresql://USERNAME:PASSWORD@HOST:5432/postgres
+TRACKING_DATABASE_URL=postgresql://APP_USERNAME:PASSWORD@TRACKING_HOST:5432/postgres
+TRACKING_MIGRATION_DATABASE_URL=postgresql://MIGRATOR_USERNAME:PASSWORD@TRACKING_HOST:5432/postgres
+NOTIFICATION_DATABASE_URL=postgresql://APP_USERNAME:PASSWORD@NOTIFICATION_HOST:5432/postgres
+NOTIFICATION_MIGRATION_DATABASE_URL=postgresql://MIGRATOR_USERNAME:PASSWORD@NOTIFICATION_HOST:5432/postgres
+```
+
+Lấy đúng URI trong **Supabase → Connect → Session pooler (5432)** hoặc Direct connection. Copy cả username và hostname từ Supabase, thay password và URL-encode các ký tự đặc biệt trong password. Không dùng URL dạng `https://xxx.supabase.co`, API key hoặc Transaction pooler cổng `6543`. Mỗi service có thể trỏ tới project Supabase riêng của thành viên phụ trách.
+
+### 3. Đặt chứng chỉ CA
+
+Đặt các file certificate nhận được vào thư mục `certs/` bên cạnh `settings.env`, rồi điền đường dẫn tương ứng, ví dụ:
+
+```dotenv
+AUTH_DB_SSL_CA_PATH=certs/auth-ca.crt
+OPERATIONS_DB_SSL_CA_PATH=certs/operations-ca.crt
+BOOKING_DB_SSL_CA_PATH=certs/booking-ca.crt
+PAYMENT_DB_SSL_CA_PATH=certs/payment-ca.crt
+TRACKING_DB_SSL_CA_PATH=certs/tracking-ca.crt
+NOTIFICATION_DB_SSL_CA_PATH=certs/notification-ca.crt
+```
+
+Nếu các project dùng cùng một CA thì có thể trỏ cả sáu biến tới cùng một file. Nếu để trống, setup dùng gói CA mặc định; project dùng CA riêng cần cung cấp đúng certificate. Kết nối database luôn xác minh TLS.
+
+### 4. Khởi động toàn bộ hệ thống
+
+Windows PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run.ps1
+```
+
+Linux/macOS, từ thư mục bộ manager:
+
+```sh
+sh run.sh
+```
+
+Script tự sinh cấu hình, mật khẩu RabbitMQ và khóa JWT; kéo image từ Hub; tạo network `dinnerdeserve_backend`; chạy migration và khởi tạo tài khoản quản lý trước khi khởi động các service. Thiếu URI service hoặc migrator sẽ dừng setup, không tự chuyển service đó sang database local. Các bảng và tài khoản đã có được giữ nguyên; bộ manager không tự seed bàn demo vào Supabase.
+
+Auth, Operations, Booking, Payment, Tracking và Notification đều dùng **Supabase đã cấu hình**. Bộ chạy chính và manager không tạo PostgreSQL local. RabbitMQ và Mailpit vẫn chạy bằng container. Booking dùng cổng HTTP nội bộ `3002`, Tracking dùng `3004`.
+
+### 5. Truy cập và đăng nhập
+
+| Thành phần | Địa chỉ mặc định |
+| --- | --- |
+| Website | http://127.0.0.1:5174 |
+| API Gateway | http://127.0.0.1:8081 |
+| Email thử nghiệm trong Mailpit | http://127.0.0.1:8025 |
+| RabbitMQ Management | http://127.0.0.1:15672 |
+
+Email manager lấy từ `BOOTSTRAP_MANAGER_EMAIL` trong `settings.env`. Nếu để trống `BOOTSTRAP_MANAGER_PASSWORD`, setup sinh mật khẩu một lần và lưu tại `runtime/platform/settings.env`. Tài khoản manager đã tồn tại giữ nguyên mật khẩu hiện có. Khách hàng có thể tự đăng ký trên website.
+
+### Những lần chạy sau
+
+Từ thư mục bộ manager:
+
+```powershell
+docker compose up -d --no-build --wait
+docker compose ps -a
+docker compose logs --tail=80
+# Dừng, giữ dữ liệu:
+docker compose stop
+```
+
+Nếu đổi URL, CA hoặc cổng, sửa `settings.env` rồi chạy lại `run.ps1`/`run.sh` để sinh cấu hình mới.
+
+**Chỉ chỉnh `manager/settings.env`; setup không ghi đè file này.** Giữ `manager/runtime/` để bảo toàn khóa và mật khẩu đã sinh. `infrastructure/generated/` phục vụ build/phát hành và công cụ source cũ, không phải nơi cấu hình manager. Bộ ZIP và image không chứa URL hay mật khẩu Supabase thật. Xem thêm [hướng dẫn manager](manager/README.md).
+
+## Công cụ phát triển từ source và RabbitMQ
 
 Broker dùng chung cho Booking, Operations, Payment, Tracking và Notification theo hợp đồng V2. Có thể chạy độc lập hoặc chạy web-client, sáu domain service và API Gateway và Mailpit từ các repository cạnh nhau bằng [hướng dẫn tích hợp toàn hệ thống](./PLATFORM.md).
 
 Để chạy các service và web-client đã pull: điền URI Supabase của sáu service theo [ENVIRONMENT.md](ENVIRONMENT.md), chạy `npm run platform:up` và kiểm tra bằng `npm run platform:check`. Web tại `http://127.0.0.1:5174`, Gateway tại `http://127.0.0.1:8081`. Bộ Compose chính dùng toàn bộ database Supabase và chạy migration trước service; chỉ chạy `platform:smoke` với các project kiểm thử riêng.
 
-## Khởi động
+## Khởi động RabbitMQ riêng
 
 Yêu cầu Docker Engine/Desktop + Compose v2 có lệnh `wait`, Node.js 22.19+. Chạy từ thư mục này:
 

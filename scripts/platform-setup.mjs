@@ -4,8 +4,8 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getCACertificates } from 'node:tls';
 import { parseEnv } from 'node:util';
+import { createCaBundles } from './ca-bundles.mjs';
 import { connectionUrl, isMainModule, root } from './config.mjs';
 import { prepareEnvironment } from './setup.mjs';
 import { databaseEnvironment, databaseRoles, validateDatabaseSettings } from './supabase.mjs';
@@ -134,8 +134,9 @@ export async function preparePlatform({ localDatabases = false, environmentDirec
   await writeEnv('settings.env', settings);
   const keys = await prepareAuthKeys();
   const tls = localDatabases ? await prepareDatabaseTls(join(environmentDirectory, 'pki')) : undefined;
-  const caBundle = [...new Set([...getCACertificates('default'), ...getCACertificates('system')])].join('\n');
-  await writeFile(join(environmentDirectory, 'build-ca.pem'), caBundle);
+  const { databaseCa, npmCa } = createCaBundles();
+  await writeFile(join(environmentDirectory, 'build-ca.pem'), databaseCa);
+  await writeFile(join(environmentDirectory, 'npm-ca.pem'), npmCa);
   const databaseUrl = role => `postgresql://${role}:${encodeURIComponent(settings[`${role.toUpperCase()}_DB_PASSWORD`])}@postgres:5432/${role}_db`;
   const jwt = { JWT_ISSUER: 'restaurant-auth', JWT_AUDIENCE: 'restaurant-api' };
   const origins = [...new Set([5173, 5174, settings.PLATFORM_WEB_PORT, settings.PLATFORM_GATEWAY_PORT])]
