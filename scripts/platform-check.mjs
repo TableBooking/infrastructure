@@ -12,7 +12,7 @@ export async function checkPlatform() {
   const result = dockerPlatform(['ps', '--all', '--format', 'json'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const text = result.stdout.trim();
   const rows = text.startsWith('[') ? JSON.parse(text) : text.split('\n').filter(Boolean).map(line => JSON.parse(line));
-  for (const service of ['rabbitmq', 'postgres', 'auth', 'booking', 'operations', 'tracking', 'notification', 'payment', 'mailpit', 'gateway', 'web']) {
+  for (const service of ['rabbitmq', 'auth', 'booking', 'operations', 'tracking', 'notification', 'payment', 'mailpit', 'gateway', 'web']) {
     assert.equal(rows.find(row => row.Service === service)?.Health, 'healthy', `${service} must be healthy`);
   }
   for (const path of ['/api/health', '/api/restaurants/current', '/health/ready']) {

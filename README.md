@@ -2,7 +2,7 @@
 
 Broker dùng chung cho Booking, Operations, Payment, Tracking và Notification theo hợp đồng V2. Có thể chạy độc lập hoặc chạy web-client, sáu domain service và API Gateway và Mailpit từ các repository cạnh nhau bằng [hướng dẫn tích hợp toàn hệ thống](./PLATFORM.md).
 
-Để chạy các service và web-client đã pull: `npm run platform:up`, kiểm tra bằng `npm run platform:check` và `npm run platform:smoke`. Web tại `http://127.0.0.1:5174`, Gateway tại `http://127.0.0.1:8081`; cấu hình local không sửa `.env` hay database Supabase của các service.
+Để chạy các service và web-client đã pull: điền URI Supabase của sáu service theo [ENVIRONMENT.md](ENVIRONMENT.md), chạy `npm run platform:up` và kiểm tra bằng `npm run platform:check`. Web tại `http://127.0.0.1:5174`, Gateway tại `http://127.0.0.1:8081`. Bộ Compose chính dùng toàn bộ database Supabase và chạy migration trước service; chỉ chạy `platform:smoke` với các project kiểm thử riêng.
 
 ## Khởi động
 

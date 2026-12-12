@@ -14,7 +14,8 @@ x-auth: &auth
   build:
     <<: *build
     args: { SERVICE_DIRECTORY: auth-service }
-  env_file: ./generated/platform/auth.env
+  env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/auth.env
+  secrets: [auth_db_ca]
   networks: [backend]
 
 x-operations: &operations
@@ -22,8 +23,8 @@ x-operations: &operations
   build:
     <<: *build
     args: { SERVICE_DIRECTORY: operations-service }
-  env_file: ./generated/platform/operations.env
-  secrets: [auth_public_key, platform_db_ca]
+  env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/operations.env
+  secrets: [auth_public_key, operations_db_ca]
   networks: [backend]
 
 x-tracking: &tracking
@@ -31,8 +32,8 @@ x-tracking: &tracking
   build:
     <<: *build
     args: { SERVICE_DIRECTORY: tracking-service }
-  env_file: ./generated/platform/tracking.env
-  secrets: [auth_public_key, platform_db_ca]
+  env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/tracking.env
+  secrets: [auth_public_key, tracking_db_ca]
   networks: [backend]
 
 x-notification: &notification
@@ -40,8 +41,8 @@ x-notification: &notification
   build:
     <<: *build
     args: { SERVICE_DIRECTORY: notification-service }
-  env_file: ./generated/platform/notification.env
-  secrets: [auth_public_key, platform_db_ca]
+  env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/notification.env
+  secrets: [auth_public_key, notification_db_ca]
   networks: [backend]
 
 x-booking: &booking
@@ -49,8 +50,8 @@ x-booking: &booking
   build:
     <<: *build
     args: { SERVICE_DIRECTORY: booking-service }
-  env_file: ./generated/platform/booking.env
-  secrets: [auth_public_key]
+  env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/booking.env
+  secrets: [auth_public_key, booking_db_ca]
   networks: [backend]
 
 x-payment: &payment
@@ -58,49 +59,16 @@ x-payment: &payment
   build:
     <<: *build
     args: { SERVICE_DIRECTORY: payment-service }
-  env_file: ./generated/platform/payment.env
-  secrets: [auth_public_key]
+  env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/payment.env
+  secrets: [auth_public_key, payment_db_ca]
   networks: [backend]
 
 services:
-  postgres:
-    image: postgres:17-alpine
-    env_file: ./generated/platform/postgres.env
-    entrypoint: ["sh", "/opt/platform/postgres-entrypoint.sh"]
-    command: ["postgres", "-c", "ssl=on", "-c", "ssl_cert_file=/run/postgresql-tls/server.crt", "-c", "ssl_key_file=/run/postgresql-tls/server.key"]
-    secrets: [postgres_server_key, postgres_server_cert]
-    volumes:
-      - platform_postgres_data:/var/lib/postgresql/data
-      - ./postgres/entrypoint.sh:/opt/platform/postgres-entrypoint.sh:ro
-      - ./postgres/001-service-databases.sql:/docker-entrypoint-initdb.d/001-service-databases.sql:ro
-    tmpfs: [/run/postgresql-tls]
-    networks: [backend]
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U platform_admin -d postgres"]
-      <<: *health
-    restart: unless-stopped
-
-  postgres-databases:
-    image: postgres:17-alpine
-    command: ["sh", "/opt/platform/provision-observers.sh"]
-    env_file: ./generated/platform/postgres.env
-    secrets: [platform_db_ca]
-    volumes:
-      - ./postgres/provision-observers.sh:/opt/platform/provision-observers.sh:ro
-      - ./postgres/002-observer-databases.sql:/opt/platform/002-observer-databases.sql:ro
-      - ./postgres/003-payment-database.sql:/opt/platform/003-payment-database.sql:ro
-    networks: [backend]
-    depends_on:
-      postgres: { condition: service_healthy }
-    restart: "no"
-
   tracking-migrate:
     <<: *tracking
-    env_file: ./generated/platform/tracking-migrate.env
-    secrets: [platform_db_ca]
+    env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/tracking-migrate.env
+    secrets: [tracking_db_ca]
     command: ["node", "dist/migrate.js"]
-    depends_on:
-      postgres-databases: { condition: service_completed_successfully }
     restart: "no"
 
   tracking:
@@ -116,11 +84,9 @@ services:
 
   notification-migrate:
     <<: *notification
-    env_file: ./generated/platform/notification-migrate.env
-    secrets: [platform_db_ca]
+    env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/notification-migrate.env
+    secrets: [notification_db_ca]
     command: ["node", "dist/migrate.js"]
-    depends_on:
-      postgres-databases: { condition: service_completed_successfully }
     restart: "no"
 
   notification:
@@ -151,8 +117,6 @@ services:
   auth-migrate:
     <<: *auth
     command: ["node", "node_modules/typeorm/cli.js", "migration:run", "-d", "dist/config/data-source.js"]
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: "no"
 
   platform-manager:
@@ -165,7 +129,7 @@ services:
 
   auth:
     <<: *auth
-    secrets: [auth_private_key]
+    secrets: [auth_private_key, auth_db_ca]
     depends_on:
       auth-migrate: { condition: service_completed_successfully }
       platform-manager: { condition: service_completed_successfully }
@@ -178,8 +142,6 @@ services:
   booking-migrate:
     <<: *booking
     command: ["node", "dist/database/migrate.js"]
-    depends_on:
-      postgres: { condition: service_healthy }
     restart: "no"
 
   booking:
@@ -189,15 +151,13 @@ services:
       rabbitmq-init: { condition: service_completed_successfully }
     healthcheck:
       <<: *health
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
     init: true
     restart: unless-stopped
 
   payment-migrate:
     <<: *payment
     command: ["node", "dist/database/migrate.js"]
-    depends_on:
-      postgres-databases: { condition: service_completed_successfully }
     restart: "no"
 
   payment:
@@ -211,24 +171,23 @@ services:
     init: true
     restart: unless-stopped
 
+  operations-provision:
+    <<: *operations
+    command: ["node", "/opt/platform/operations-schema.mjs"]
+    volumes: ["./scripts/operations-schema.mjs:/opt/platform/operations-schema.mjs:ro"]
+    restart: "no"
+
   operations-migrate:
     <<: *operations
     command: ["node", "dist/database/cli.js", "migrate"]
     depends_on:
-      postgres: { condition: service_healthy }
-    restart: "no"
-
-  operations-seed:
-    <<: *operations
-    command: ["node", "dist/database/cli.js", "seed"]
-    depends_on:
-      operations-migrate: { condition: service_completed_successfully }
+      operations-provision: { condition: service_completed_successfully }
     restart: "no"
 
   operations:
     <<: *operations
     depends_on:
-      operations-seed: { condition: service_completed_successfully }
+      operations-migrate: { condition: service_completed_successfully }
       rabbitmq-init: { condition: service_completed_successfully }
     healthcheck:
       <<: *health
@@ -256,7 +215,7 @@ services:
     build:
       <<: *build
       args: { SERVICE_DIRECTORY: Api-gateway }
-    env_file: ./generated/platform/gateway.env
+    env_file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/gateway.env
     secrets: [auth_public_key]
     networks: [backend]
     ports: ["127.0.0.1:${PLATFORM_GATEWAY_PORT:-8081}:8080"]
@@ -274,18 +233,23 @@ services:
     restart: unless-stopped
 
 secrets:
+  auth_db_ca:
+    file: ${AUTH_DB_SSL_CA_FILE:?Run npm run platform:setup first}
+  operations_db_ca:
+    file: ${OPERATIONS_DB_SSL_CA_FILE:?Run npm run platform:setup first}
+  tracking_db_ca:
+    file: ${TRACKING_DB_SSL_CA_FILE:?Run npm run platform:setup first}
+  notification_db_ca:
+    file: ${NOTIFICATION_DB_SSL_CA_FILE:?Run npm run platform:setup first}
+  booking_db_ca:
+    file: ${BOOKING_DB_SSL_CA_FILE:?Run npm run platform:setup first}
+  payment_db_ca:
+    file: ${PAYMENT_DB_SSL_CA_FILE:?Run npm run platform:setup first}
   auth_private_key:
     file: ${AUTH_PRIVATE_KEY_FILE:?Run npm run platform:setup first}
   auth_public_key:
     file: ${AUTH_PUBLIC_KEY_FILE:?Run npm run platform:setup first}
-  platform_db_ca:
-    file: ./generated/platform/pki/ca.crt
-  postgres_server_key:
-    file: ./generated/platform/pki/server.key
-  postgres_server_cert:
-    file: ./generated/platform/pki/server.crt
   npm_ca:
-    file: ./generated/platform/build-ca.pem
+    file: ${PLATFORM_ENV_DIRECTORY:-./generated/platform}/build-ca.pem
 volumes:
-  platform_postgres_data:
   platform_mailpit_data:

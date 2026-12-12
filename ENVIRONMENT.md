@@ -1,60 +1,38 @@
-# Bộ env cho máy chạy TableBooking
+# Cấu hình database Supabase cho sáu service
 
-Có hai file nguồn cần quản lý. Các env service còn lại được setup sinh đầy đủ, không cần điền mật khẩu lặp lại từng nơi.
+Hai file nguồn là `.env` cho RabbitMQ và `generated/platform/settings.env` cho database, cổng, manager và thanh toán. Runtime env được sinh từ settings; không đưa chuỗi kết nối vào image, frontend hoặc Git.
 
-| File nguồn | Nội dung |
-| --- | --- |
-| `.env` | RabbitMQ: admin, tài khoản riêng của 5 service, vhost, network và host ports |
-| `generated/platform/settings.env` | Ports ứng dụng, mật khẩu riêng của từng database, manager bootstrap, ngân hàng và SePay HMAC secret |
+Trên máy mới, copy `config/platform.settings.env.example` thành `generated/platform/settings.env`. Trên máy đã có dữ liệu, giữ nguyên settings và bổ sung các biến còn thiếu.
 
-## Máy mới
+| Service | URI trong settings | Schema |
+| --- | --- | --- |
+| Auth | `AUTH_DATABASE_URL` | `public` |
+| Booking | `BOOKING_DATABASE_URL` | `booking`, có thể cấu hình |
+| Operations | `OPERATIONS_DATABASE_URL` | `operations` |
+| Tracking | `TRACKING_DATABASE_URL` | `tracking` |
+| Notification | `NOTIFICATION_DATABASE_URL` | `notification` |
+| Payment | `PAYMENT_DATABASE_URL` | `payment`, có thể cấu hình |
 
-Đặt các repo cạnh nhau theo [PLATFORM.md](PLATFORM.md), bao gồm `payment-service` và đúng tên thư mục **`operations-service`**. Mở terminal tại `infrastructure`:
+Tracking và Notification cần thêm `TRACKING_MIGRATION_DATABASE_URL` và `NOTIFICATION_MIGRATION_DATABASE_URL`. Mỗi URI migrator phải trỏ tới cùng host/database với URI runtime tương ứng và dùng login khác. Role runtime chỉ có quyền nghiệp vụ; role migrator sở hữu schema và lịch sử migration. Dùng bootstrap của từng service để provision role/schema trước lần migration đầu.
+
+Lấy URI PostgreSQL tại Supabase **Connect → Direct hoặc Session pooler, cổng 5432**, có username và password được URL-encode. Không dùng Transaction pooler 6543, URL HTTPS hay API key. Thiếu URI, URI local hoặc placeholder thì setup báo lỗi trước khi ghi lại runtime; không có fallback PostgreSQL local.
+
+Đường dẫn CA tùy chọn là `AUTH_DB_SSL_CA_PATH`, `BOOKING_DB_SSL_CA_PATH`, `OPERATIONS_DB_SSL_CA_PATH`, `TRACKING_DB_SSL_CA_PATH`, `NOTIFICATION_DB_SSL_CA_PATH`, `PAYMENT_DB_SSL_CA_PATH`. Đường dẫn tương đối tính từ `infrastructure/`; để trống dùng CA bundle của hệ điều hành. Nếu certificate của project chưa nằm trong trust store, tải CA tại Supabase Database Settings và điền đường dẫn đúng. TLS luôn xác minh certificate và hostname.
+
+Setup xử lý TLS theo driver: Auth/Booking/Payment dùng URI xác minh đầy đủ; Operations/Tracking/Notification dùng `DB_SSL` hoặc `DB_SSL_ENABLED` và CA riêng. Các tham số SSL trong URI được chuẩn hóa để không ghi đè cấu hình xác minh của driver.
 
 ```powershell
-New-Item -ItemType Directory -Force generated/platform | Out-Null
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-if (-not (Test-Path generated/platform/settings.env)) {
-  Copy-Item config/platform.settings.env.example generated/platform/settings.env
-}
 npm run platform:setup
-```
-
-Các mật khẩu để trống trong template được sinh ngẫu nhiên, độc lập. Không dùng lại mật khẩu/secret của người khác. Mở `generated/platform/settings.env`, điền ngân hàng của mình nếu test thanh toán rồi đặt `PAYMENT_ENABLED=true`. SePay phải dùng cùng `SEPAY_WEBHOOK_SECRET` của máy đó. Xem [hướng dẫn SePay và tunnel](SEPAY-LOCAL-TESTING.md).
-
-Sau khi lưu:
-
-```powershell
 npm run platform:up
 npm run platform:check
 ```
 
-## Những file được tạo
+`platform:up` chạy migration, không tự seed bàn demo. Khi database trống, tạo nhà hàng, khu vực, ca và bàn qua tài khoản quản lý. Auth giữ tài khoản manager hiện có, không đổi mật khẩu hoặc tự nâng quyền. Operations chỉ provision schema khi chưa tồn tại và từ chối schema thuộc login khác.
 
-| File trong `generated/platform/` | Dùng cho |
-| --- | --- |
-| `auth.env` | Auth, JWT private-key mount path, bootstrap manager |
-| `booking.env` | Booking DB, RabbitMQ và JWT public-key path |
-| `operations.env` | Operations DB/schema, TLS CA, RabbitMQ và JWT |
-| `payment.env` | Payment DB/broker/JWT, tiền cọc, bank account và HMAC |
-| `tracking.env` | Tracking runtime DB, TLS, queue và JWT |
-| `tracking-migrate.env` | Tracking migration role |
-| `notification.env` | Notification runtime DB, TLS, queue, SMTP Mailpit |
-| `notification-migrate.env` | Notification migration role |
-| `gateway.env` | URL nội bộ từng service, JWT và CORS |
-| `postgres.env` | PostgreSQL provisioning và các mật khẩu service |
-| `compose.env` | Ports và đường dẫn key Auth trên máy hiện tại |
+Các file được sinh gồm `auth.env`, `booking.env`, `operations.env`, `tracking.env`, `notification.env`, `payment.env`, hai file `*-migrate.env`, `gateway.env`, `compose.env` và CA bundle. Runtime Tracking/Notification không chứa URI migrator. `compose.env` chứa đường dẫn key/certificate trên máy hiện tại; cần sinh lại khi đổi máy.
 
-`generated/*.host.env` và `generated/*.docker.env` là cấu hình broker riêng theo từng service. Kết nối `rabbitmq`, `postgres`, `auth`, `payment` là hostname trong Docker network, không dùng nguyên các URL đó để chạy process trực tiếp trên host.
+Bộ Compose chính không tạo container PostgreSQL. Database, volume và env local cũ không bị xóa; thay URI không sao chép dữ liệu cũ lên Supabase. Cần chuyển dữ liệu, outbox và inbox riêng nếu muốn giữ lịch sử đang hoạt động.
 
-Setup tạo/tái sử dụng Auth keys và PostgreSQL CA riêng trên máy. File env chỉ chứa đường dẫn tới key/certificate, không chứa nội dung private key. Không copy `compose.env` từ máy khác: đường dẫn tuyệt đối phải được sinh lại bằng `platform:setup`.
+`payment-test:up` là bộ kiểm thử tách biệt, dùng overlay `compose.test-databases.yaml` và env trong `generated/payment-e2e/platform/`; không dùng database Supabase thật hoặc ghi đè runtime của platform chính. Không dùng overlay này khi chạy ứng dụng.
 
-Web trong Compose gọi API qua Nginx cùng origin; không cần đưa secret backend vào env frontend. Platform local dùng PostgreSQL local, không tự chuyển sang Supabase.
-
-## Máy đã có dữ liệu
-
-Giữ nguyên `.env` và `settings.env` hiện có. Không chép template trống đè lên và không xóa volume để cập nhật cấu hình. Đổi mật khẩu trong env không tự thay mật khẩu của role đã tồn tại trong database hoặc admin RabbitMQ.
-
-Sau khi sửa cấu hình hợp lệ, chạy `npm run platform:up` để sinh lại runtime env và recreate container cần thiết. Sửa trực tiếp `payment.env` hoặc các file runtime có thể bị lần setup sau ghi đè.
-
-`.env`, `generated/`, khóa riêng và env thực tế được Git ignore. Repo chỉ chứa template không có secret. Bộ env hiện tại xuất riêng là bản cấu hình riêng tư của chủ máy, không phải bộ mẫu để gửi cho cả nhóm.
+Gói manager nằm trong `deploy/manager/`. File manager `settings.env` chứa cùng sáu URI và hai URI migrator. Chạy `run.ps1`/`run.sh` sau khi điền đủ; không gửi file này hoặc thư mục `runtime/` cho người khác.

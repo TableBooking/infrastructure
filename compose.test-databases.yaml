@@ -1,0 +1,168 @@
+# Explicitly isolated tests only. The main platform and manager use Supabase.
+{
+  "services": {
+    "postgres": {
+      "image": "postgres:17-alpine",
+      "env_file": "${PLATFORM_ENV_DIRECTORY:-./generated/platform}/postgres.env",
+      "entrypoint": [
+        "sh",
+        "/opt/platform/postgres-entrypoint.sh"
+      ],
+      "command": [
+        "postgres",
+        "-c",
+        "ssl=on",
+        "-c",
+        "ssl_cert_file=/run/postgresql-tls/server.crt",
+        "-c",
+        "ssl_key_file=/run/postgresql-tls/server.key"
+      ],
+      "secrets": [
+        "postgres_server_key",
+        "postgres_server_cert"
+      ],
+      "volumes": [
+        "platform_postgres_data:/var/lib/postgresql/data",
+        "./postgres/entrypoint.sh:/opt/platform/postgres-entrypoint.sh:ro",
+        "./postgres/001-service-databases.sql:/docker-entrypoint-initdb.d/001-service-databases.sql:ro"
+      ],
+      "tmpfs": [
+        "/run/postgresql-tls"
+      ],
+      "networks": [
+        "backend"
+      ],
+      "healthcheck": {
+        "test": [
+          "CMD-SHELL",
+          "pg_isready -U platform_admin -d postgres"
+        ],
+        "interval": "5s",
+        "timeout": "3s",
+        "start_period": "10s",
+        "retries": 30
+      },
+      "restart": "unless-stopped"
+    },
+    "postgres-databases": {
+      "image": "postgres:17-alpine",
+      "command": [
+        "sh",
+        "/opt/platform/provision-observers.sh"
+      ],
+      "env_file": "${PLATFORM_ENV_DIRECTORY:-./generated/platform}/postgres.env",
+      "secrets": [
+        "platform_db_ca"
+      ],
+      "volumes": [
+        "./postgres/provision-observers.sh:/opt/platform/provision-observers.sh:ro",
+        "./postgres/002-observer-databases.sql:/opt/platform/002-observer-databases.sql:ro",
+        "./postgres/003-payment-database.sql:/opt/platform/003-payment-database.sql:ro"
+      ],
+      "networks": [
+        "backend"
+      ],
+      "depends_on": {
+        "postgres": {
+          "condition": "service_healthy"
+        }
+      },
+      "restart": "no"
+    },
+    "operations-seed": {
+      "image": "tablebooking-operations:integration",
+      "build": {
+        "context": "..",
+        "dockerfile": "infrastructure/docker/service.Dockerfile",
+        "secrets": [
+          "npm_ca"
+        ],
+        "args": {
+          "SERVICE_DIRECTORY": "operations-service"
+        }
+      },
+      "env_file": "${PLATFORM_ENV_DIRECTORY:-./generated/platform}/operations.env",
+      "secrets": [
+        "auth_public_key",
+        "operations_db_ca"
+      ],
+      "networks": [
+        "backend"
+      ],
+      "command": [
+        "node",
+        "dist/database/cli.js",
+        "seed"
+      ],
+      "depends_on": {
+        "operations-migrate": {
+          "condition": "service_completed_successfully"
+        }
+      },
+      "restart": "no"
+    },
+    "auth-migrate": {
+      "depends_on": {
+        "postgres": {
+          "condition": "service_healthy"
+        }
+      }
+    },
+    "booking-migrate": {
+      "depends_on": {
+        "postgres": {
+          "condition": "service_healthy"
+        }
+      }
+    },
+    "payment-migrate": {
+      "depends_on": {
+        "postgres-databases": {
+          "condition": "service_completed_successfully"
+        }
+      }
+    },
+    "operations-provision": {
+      "depends_on": {
+        "postgres": {
+          "condition": "service_healthy"
+        }
+      }
+    },
+    "tracking-migrate": {
+      "depends_on": {
+        "postgres-databases": {
+          "condition": "service_completed_successfully"
+        }
+      }
+    },
+    "notification-migrate": {
+      "depends_on": {
+        "postgres-databases": {
+          "condition": "service_completed_successfully"
+        }
+      }
+    },
+    "operations": {
+      "depends_on": {
+        "operations-seed": {
+          "condition": "service_completed_successfully"
+        }
+      }
+    }
+  },
+  "secrets": {
+    "platform_db_ca": {
+      "file": "${PLATFORM_ENV_DIRECTORY:-./generated/platform}/pki/ca.crt"
+    },
+    "postgres_server_key": {
+      "file": "${PLATFORM_ENV_DIRECTORY:-./generated/platform}/pki/server.key"
+    },
+    "postgres_server_cert": {
+      "file": "${PLATFORM_ENV_DIRECTORY:-./generated/platform}/pki/server.crt"
+    }
+  },
+  "volumes": {
+    "platform_postgres_data": null
+  }
+}

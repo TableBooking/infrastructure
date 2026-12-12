@@ -9,7 +9,7 @@ import { parseEnv } from 'node:util';
 const config = JSON.parse(await readFile('generated/payment-e2e/test.env', 'utf8'));
 assert.equal(process.env.PAYMENT_E2E_CONFIRM, 'local-sandbox');
 assert.equal(config.project, 'restaurant-payment-e2e');
-const settings = parseEnv(await readFile('generated/platform/settings.env', 'utf8'));
+const settings = parseEnv(await readFile('generated/payment-e2e/platform/settings.env', 'utf8'));
 const base = `http://127.0.0.1:${config.webPort}`;
 const report = { startedAt: new Date().toISOString(), scope: 'Real HTTP services, PostgreSQL, RabbitMQ and SMTP; simulated signed bank callbacks', scenarios: [] };
 let currentScenario = '';

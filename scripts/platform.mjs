@@ -18,7 +18,7 @@ async function run(command) {
   if (!['setup', 'build', 'up', 'stop', 'status'].includes(command)) throw new Error('Use platform.mjs setup|build|up|stop|status');
   if (['setup', 'build', 'up'].includes(command)) await preparePlatform();
   if (command === 'setup') { console.log('Platform configuration prepared; service .env files and existing keys were preserved.'); return; }
-  if (command === 'stop') { dockerPlatform(['stop', 'web', 'gateway', 'auth', 'booking', 'operations', 'tracking', 'notification', 'payment', 'mailpit', 'postgres']); return; }
+  if (command === 'stop') { dockerPlatform(['stop', 'web', 'gateway', 'auth', 'booking', 'operations', 'tracking', 'notification', 'payment', 'mailpit']); return; }
   if (command === 'status') { dockerPlatform(['ps', '-a']); return; }
   dockerPlatform(['config', '--quiet']);
   dockerPlatform(['build', 'auth', 'booking', 'operations', 'tracking', 'notification', 'payment', 'gateway', 'web']);

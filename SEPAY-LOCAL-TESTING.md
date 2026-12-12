@@ -66,11 +66,11 @@ Setup tạo các file riêng trên máy, bao gồm:
 - `.env`: tài khoản RabbitMQ của máy này.
 - `generated/platform/settings.env`: cấu hình nguồn cho bộ demo.
 - `generated/platform/payment.env`: cấu hình Payment được sinh từ settings.
-- Key Auth và chứng chỉ database local nếu chưa có.
+- Key Auth và CA bundle để xác minh các kết nối Supabase.
 
 Chỉ sửa **`generated/platform/settings.env`** khi chạy theo bộ platform. Không điền secret vào `.env.example`. Không sửa riêng `generated/platform/payment.env`: lần setup sau sẽ sinh lại và ghi đè thay đổi đó.
 
-Bộ platform dùng PostgreSQL local riêng cho từng service. Không cần Supabase để test theo hướng dẫn này. Không chép DATABASE_URL hoặc mật khẩu database của người khác vào bộ local.
+Bộ platform dùng Supabase PostgreSQL cho cả sáu service; điền đầy đủ URI theo [ENVIRONMENT.md](ENVIRONMENT.md). Stack `payment-test:up` dùng database kiểm thử độc lập và env riêng cho callback giả lập, không dùng các project Supabase thật.
 
 ## 4. Tạo tài khoản SePay và liên kết ngân hàng
 

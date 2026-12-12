@@ -1,6 +1,6 @@
 # Ranh giới service và cách dùng shared contracts
 
-Cập nhật 05/12/2026 cho bản tích hợp local. Đây là mô tả hiện trạng triển khai, không thay thế các endpoint còn được đánh dấu planned trong OpenAPI.
+Cập nhật 12/12/2026 cho bản tích hợp dùng toàn bộ database Supabase. Tài liệu không thay thế các endpoint còn được đánh dấu planned trong OpenAPI.
 
 ## Trách nhiệm
 
@@ -16,7 +16,7 @@ Cập nhật 05/12/2026 cho bản tích hợp local. Đây là mô tả hiện t
 
 Các repo/service build thành image riêng. Auth giữ private key; backend và Gateway chỉ xác minh public key. Backend vẫn kiểm tra role/ownership của mình, không chỉ dựa vào Gateway. Service không import NestJS module/entity/repository của service khác.
 
-Môi trường local dùng một PostgreSQL instance nhưng có 6 database và tài khoản riêng. Runtime không JOIN/ghi DB của service khác. Tracking/Notification còn tách role migration và runtime. Đây là cô lập logic, chưa phải hạ tầng database HA riêng cho mỗi service.
+Cả sáu service kết nối PostgreSQL Supabase bằng URI riêng. Auth dùng `public`, Operations/Tracking/Notification dùng schema cùng tên, Booking/Payment mặc định `booking`/`payment`. Hai schema cùng dùng một tài khoản quản trị không phải ranh giới phân quyền; dùng project/tài khoản riêng để cô lập quyền truy cập. Runtime không JOIN/ghi DB của service khác. Tracking/Notification tách URI và role migration khỏi runtime. Bộ Compose chính không chạy PostgreSQL local.
 
 ## Shared contracts không biến hệ thống thành monolith
 
@@ -54,4 +54,4 @@ Bài test chứng minh phải dùng broker đang hoạt động, kill container 
 - Toàn hệ thống: `infrastructure` cung cấp `payment-test:up`, `payment-test:run`, `payment-test:stop`; callbacks dùng ngân hàng/secret giả và dữ liệu riêng.
 - Kết quả cụ thể và bằng chứng fault injection ghi trong `VALIDATION.md` và báo cáo test đi kèm; chỉ đánh dấu pass sau khi lệnh thực tế hoàn tất.
 
-Đây là demo microservices trên một máy: RabbitMQ classic một node, PostgreSQL một instance, chưa chứng minh HA, chịu tải production, backup/restore hoặc recovery khi mất ổ đĩa. Sự cố broker/host khác với chỉ mất Notification. Không khẳng định khả năng mở rộng/độ sẵn sàng production chỉ dựa vào các test local.
+Các container ứng dụng và RabbitMQ vẫn chạy trên một máy, còn database của cả sáu service nằm trên Supabase. Các kiểm thử hiện tại chưa chứng minh HA, chịu tải production hoặc backup/restore. Sự cố broker/host khác với chỉ mất Notification.

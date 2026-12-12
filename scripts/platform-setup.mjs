@@ -8,6 +8,7 @@ import { getCACertificates } from 'node:tls';
 import { parseEnv } from 'node:util';
 import { connectionUrl, isMainModule, root } from './config.mjs';
 import { prepareEnvironment } from './setup.mjs';
+import { databaseEnvironment, databaseRoles, validateDatabaseSettings } from './supabase.mjs';
 
 export const platformDirectory = fileURLToPath(new URL('generated/platform/', root));
 export const workspace = fileURLToPath(new URL('../', root));
@@ -77,21 +78,37 @@ async function prepareAuthKeys() {
   return { privatePath, publicPath };
 }
 
-export async function preparePlatform() {
+export function serviceDatabaseEnvironment(settings, role, localDatabases = false) {
+  if (localDatabases) {
+    return { DATABASE_URL: `postgresql://${role}:${encodeURIComponent(settings[`${role.toUpperCase()}_DB_PASSWORD`])}@postgres:5432/${role}_db` };
+  }
+  return databaseEnvironment(settings, role);
+}
+
+export async function preparePlatform({ localDatabases = false, environmentDirectory = platformDirectory } = {}) {
+  if (localDatabases && resolve(environmentDirectory) === resolve(platformDirectory)) {
+    throw new Error('Local test databases require a separate environment directory; the main platform uses Supabase only');
+  }
   for (const repo of ['auth-service', 'booking-service', 'operations-service', 'tracking-service', 'notification-service', 'payment-service', 'Api-gateway', 'web-client']) {
     if (!existsSync(join(workspace, repo, 'package.json'))) throw new Error(`Missing sibling repository: ${repo}`);
   }
-  const broker = await prepareEnvironment();
-  await mkdir(platformDirectory, { recursive: true, mode: 0o700 });
-  const settingsPath = join(platformDirectory, 'settings.env');
+  const settingsPath = join(environmentDirectory, 'settings.env');
   const settings = parseEnv(await readFile(settingsPath, 'utf8').catch(error => {
     if (error.code === 'ENOENT') return '';
     throw error;
   }));
-  for (const key of ['POSTGRES_PASSWORD', 'AUTH_DB_PASSWORD', 'BOOKING_DB_PASSWORD', 'OPERATIONS_DB_PASSWORD', 'PAYMENT_DB_PASSWORD',
-    'TRACKING_APP_DB_PASSWORD', 'TRACKING_MIGRATOR_DB_PASSWORD', 'NOTIFICATION_APP_DB_PASSWORD', 'NOTIFICATION_MIGRATOR_DB_PASSWORD', 'BOOTSTRAP_MANAGER_PASSWORD']) {
+  // Validate remote connections before replacing any generated runtime configuration.
+  if (!localDatabases) {
+    validateDatabaseSettings(settings);
+  }
+  const broker = await prepareEnvironment();
+  await mkdir(environmentDirectory, { recursive: true, mode: 0o700 });
+  const generatedSecrets = ['BOOTSTRAP_MANAGER_PASSWORD'];
+  if (localDatabases) generatedSecrets.push('POSTGRES_PASSWORD', 'AUTH_DB_PASSWORD', 'BOOKING_DB_PASSWORD', 'OPERATIONS_DB_PASSWORD', 'PAYMENT_DB_PASSWORD',
+    'TRACKING_APP_DB_PASSWORD', 'TRACKING_MIGRATOR_DB_PASSWORD', 'NOTIFICATION_APP_DB_PASSWORD', 'NOTIFICATION_MIGRATOR_DB_PASSWORD');
+  for (const key of generatedSecrets) {
     settings[key] ||= secret();
-    if (!/^[A-Za-z0-9_-]{20,}$/.test(settings[key])) throw new Error(`Invalid local integration secret: ${key}`);
+    if (!/^[A-Za-z0-9_-]{20,}$/.test(settings[key])) throw new Error(`Invalid integration secret: ${key}`);
   }
   settings.PLATFORM_GATEWAY_PORT ||= '8081';
   settings.PLATFORM_WEB_PORT ||= '5174';
@@ -112,39 +129,40 @@ export async function preparePlatform() {
       if (/[\r\n']/.test(String(value))) throw new Error(`Unsupported newline/quote in ${name} ${key}`);
       return `${key}='${value}'`;
     }).join('\n') + '\n';
-    await writeFile(join(platformDirectory, name), content, { mode: 0o600 });
+    await writeFile(join(environmentDirectory, name), content, { mode: 0o600 });
   };
   await writeEnv('settings.env', settings);
   const keys = await prepareAuthKeys();
-  const tls = await prepareDatabaseTls(join(platformDirectory, 'pki'));
+  const tls = localDatabases ? await prepareDatabaseTls(join(environmentDirectory, 'pki')) : undefined;
   const caBundle = [...new Set([...getCACertificates('default'), ...getCACertificates('system')])].join('\n');
-  await writeFile(join(platformDirectory, 'build-ca.pem'), caBundle);
+  await writeFile(join(environmentDirectory, 'build-ca.pem'), caBundle);
   const databaseUrl = role => `postgresql://${role}:${encodeURIComponent(settings[`${role.toUpperCase()}_DB_PASSWORD`])}@postgres:5432/${role}_db`;
   const jwt = { JWT_ISSUER: 'restaurant-auth', JWT_AUDIENCE: 'restaurant-api' };
   const origins = [...new Set([5173, 5174, settings.PLATFORM_WEB_PORT, settings.PLATFORM_GATEWAY_PORT])]
     .flatMap(port => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]).join(',');
-  await writeEnv('postgres.env', {
+  if (localDatabases) await writeEnv('postgres.env', {
     POSTGRES_USER: 'platform_admin', POSTGRES_DB: 'postgres', POSTGRES_PASSWORD: settings.POSTGRES_PASSWORD,
     AUTH_DB_PASSWORD: settings.AUTH_DB_PASSWORD, BOOKING_DB_PASSWORD: settings.BOOKING_DB_PASSWORD, OPERATIONS_DB_PASSWORD: settings.OPERATIONS_DB_PASSWORD,
     PAYMENT_DB_PASSWORD: settings.PAYMENT_DB_PASSWORD,
     TRACKING_APP_DB_PASSWORD: settings.TRACKING_APP_DB_PASSWORD, TRACKING_MIGRATOR_DB_PASSWORD: settings.TRACKING_MIGRATOR_DB_PASSWORD,
     NOTIFICATION_APP_DB_PASSWORD: settings.NOTIFICATION_APP_DB_PASSWORD, NOTIFICATION_MIGRATOR_DB_PASSWORD: settings.NOTIFICATION_MIGRATOR_DB_PASSWORD,
   });
-  await writeEnv('auth.env', { NODE_ENV: 'development', HOST: '0.0.0.0', PORT: '3001', DATABASE_URL: databaseUrl('auth'),
+  await writeEnv('auth.env', { NODE_ENV: 'development', HOST: '0.0.0.0', PORT: '3001',
+    ...(localDatabases ? { DATABASE_URL: databaseUrl('auth') } : databaseEnvironment(settings, 'auth')),
     JWT_PRIVATE_KEY_PATH: '/run/secrets/auth_private_key', ...jwt, COOKIE_SECURE: 'false', CORS_ORIGINS: origins,
     BOOTSTRAP_MANAGER_EMAIL: settings.BOOTSTRAP_MANAGER_EMAIL, BOOTSTRAP_MANAGER_PASSWORD: settings.BOOTSTRAP_MANAGER_PASSWORD,
     BOOTSTRAP_MANAGER_NAME: settings.BOOTSTRAP_MANAGER_NAME,
   });
-  await writeEnv('booking.env', { NODE_ENV: 'development', PORT: '3004', DATABASE_URL: databaseUrl('booking'),
+  await writeEnv('booking.env', { NODE_ENV: 'development', PORT: '3002', ...serviceDatabaseEnvironment(settings, 'booking', localDatabases),
     RABBITMQ_URL: connectionUrl(broker, 'booking', true), JWT_PUBLIC_KEY_PATH: '/run/secrets/auth_public_key', ...jwt,
     RABBIT_RETRY_DELAY_MS: '5000',
   });
-  await writeEnv('operations.env', { NODE_ENV: 'development', HOST: '0.0.0.0', PORT: '3003', DATABASE_URL: databaseUrl('operations'),
-    DB_SCHEMA: 'operations', DB_SSL: 'true', DB_SSL_CA_PATH: '/run/secrets/platform_db_ca',
+  await writeEnv('operations.env', { NODE_ENV: 'development', HOST: '0.0.0.0', PORT: '3003',
+    ...(localDatabases ? { DATABASE_URL: databaseUrl('operations'), DB_SCHEMA: 'operations', DB_SSL: 'true', DB_SSL_CA_PATH: '/run/secrets/operations_db_ca' } : databaseEnvironment(settings, 'operations')),
     RABBITMQ_URL: connectionUrl(broker, 'operations', true), RABBITMQ_EXCHANGE: 'restaurant.events', RABBITMQ_QUEUE: 'operations.requests.q',
     JWT_PUBLIC_KEY_PATH: '/run/secrets/auth_public_key', ...jwt,
   });
-  await writeEnv('payment.env', { NODE_ENV: 'development', PORT: '3006', DATABASE_URL: databaseUrl('payment'),
+  await writeEnv('payment.env', { NODE_ENV: 'development', PORT: '3006', ...serviceDatabaseEnvironment(settings, 'payment', localDatabases),
     RABBITMQ_URL: connectionUrl(broker, 'payment', true), JWT_PUBLIC_KEY_PATH: '/run/secrets/auth_public_key', ...jwt,
     PAYMENT_ENABLED: settings.PAYMENT_ENABLED, DEPOSIT_PER_GUEST_VND: settings.DEPOSIT_PER_GUEST_VND,
     DEPOSIT_TTL_MINUTES: settings.DEPOSIT_TTL_MINUTES, SEPAY_WEBHOOK_SECRET: settings.SEPAY_WEBHOOK_SECRET,
@@ -152,26 +170,29 @@ export async function preparePlatform() {
   });
   for (const [role, port] of [['tracking', '3004'], ['notification', '3005']]) {
     const connection = type => `postgresql://${role}_${type}:${encodeURIComponent(settings[`${role.toUpperCase()}_${type.toUpperCase()}_DB_PASSWORD`])}@postgres:5432/${role}_db`;
-    const databaseTls = { DB_SSL_ENABLED: 'true', DB_SSL_CA_PATH: '/run/secrets/platform_db_ca' };
-    await writeEnv(`${role}-migrate.env`, { MIGRATION_DATABASE_URL: connection('migrator'), ...databaseTls });
+    const databaseTls = { DB_SSL_ENABLED: 'true', DB_SSL_CA_PATH: `/run/secrets/${role}_db_ca` };
+    await writeEnv(`${role}-migrate.env`, localDatabases ? { MIGRATION_DATABASE_URL: connection('migrator'), ...databaseTls } : databaseEnvironment(settings, role, { migration: true }));
     await writeEnv(`${role}.env`, { NODE_ENV: 'development', HOST: '0.0.0.0', PORT: port,
-      DATABASE_URL: connection('app'), ...databaseTls,
+      ...(localDatabases ? { DATABASE_URL: connection('app'), ...databaseTls } : databaseEnvironment(settings, role)),
       JWT_PUBLIC_KEY_PATH: '/run/secrets/auth_public_key', ...jwt,
       RABBITMQ_URL: connectionUrl(broker, role, true), MQ_TOPOLOGY_MODE: 'shared', MQ_RETRY_DELAYS_MS: '5000,5000,5000', MQ_MAX_RETRIES: '3',
       ...(role === 'notification' ? { DELIVERY_WORKER_ENABLED: 'true', SMTP_HOST: 'mailpit', SMTP_PORT: '1025', SMTP_SECURE: 'false', SMTP_REQUIRE_TLS: 'false' } : {}),
     });
   }
   await writeEnv('gateway.env', { NODE_ENV: 'development', HOST: '0.0.0.0', PORT: '8080', CORS_ORIGINS: origins,
-    AUTH_SERVICE_URL: 'http://auth:3001', BOOKING_SERVICE_URL: 'http://booking:3004', OPERATIONS_SERVICE_URL: 'http://operations:3003',
+    AUTH_SERVICE_URL: 'http://auth:3001', BOOKING_SERVICE_URL: 'http://booking:3002', OPERATIONS_SERVICE_URL: 'http://operations:3003',
     TRACKING_SERVICE_URL: 'http://tracking:3004', NOTIFICATION_SERVICE_URL: 'http://notification:3005',
     PAYMENT_SERVICE_URL: 'http://payment:3006',
     JWT_PUBLIC_KEY_PATH: '/run/secrets/auth_public_key', ...jwt,
   });
   await writeEnv('compose.env', { PLATFORM_GATEWAY_PORT: settings.PLATFORM_GATEWAY_PORT, PLATFORM_WEB_PORT: settings.PLATFORM_WEB_PORT, PLATFORM_MAILPIT_PORT: settings.PLATFORM_MAILPIT_PORT,
     AUTH_PRIVATE_KEY_FILE: resolve(keys.privatePath).replaceAll('\\', '/'), AUTH_PUBLIC_KEY_FILE: resolve(keys.publicPath).replaceAll('\\', '/'),
+    ...Object.fromEntries(databaseRoles.map(role => [`${role.toUpperCase()}_DB_SSL_CA_FILE`, resolve(fileURLToPath(root),
+      localDatabases && ['operations', 'tracking', 'notification'].includes(role) ? tls.ca
+        : settings[`${role.toUpperCase()}_DB_SSL_CA_PATH`] || join(environmentDirectory, 'build-ca.pem')).replaceAll('\\', '/')])),
   });
   return { broker, settings, keys, tls };
 }
 
-if (isMainModule(import.meta)) preparePlatform().then(() => console.log('Local platform settings, Auth public key bindings and verified database TLS prepared; existing service .env files were preserved.'))
+if (isMainModule(import.meta)) preparePlatform().then(() => console.log('All six Supabase connections, Auth key bindings and verified database TLS prepared; existing service .env files were preserved.'))
   .catch(error => { console.error(error.message); process.exitCode = 1; });
