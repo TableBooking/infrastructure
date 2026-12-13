@@ -2,7 +2,8 @@
 set -eu
 cd -- "$(dirname -- "$0")"
 action=${1:-up}
-setup_image="${DINNER_SETUP_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:setup-${DINNER_IMAGE_VERSION:-20261212.2}}"
+image_version="${DINNER_IMAGE_VERSION:-$(tr -d '\r\n' < VERSION)}"
+setup_image="${DINNER_SETUP_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:setup-${image_version}}"
 case "$action" in up|setup|pull|status|logs|stop) ;; *) echo 'Use run.sh up|setup|pull|status|logs|stop' >&2; exit 1 ;; esac
 if [ ! -f settings.env ]; then
   cp settings.env.example settings.env
@@ -14,7 +15,7 @@ if [ "$action" = up ] || [ "$action" = setup ]; then
     "$setup_image" /deploy/configure-supabase.mjs validate
   docker run --rm --user "$(id -u):$(id -g)" --mount "type=bind,source=$(pwd),target=/deploy" \
     -e DINNER_IMAGE_REPOSITORY="${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}" \
-    -e DINNER_IMAGE_VERSION="${DINNER_IMAGE_VERSION:-20261212.2}" \
+    -e DINNER_IMAGE_VERSION="$image_version" \
     "$setup_image" configure
   docker run --rm --user "$(id -u):$(id -g)" --entrypoint node --mount "type=bind,source=$(pwd),target=/deploy" \
     "$setup_image" /deploy/configure-supabase.mjs apply

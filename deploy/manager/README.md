@@ -4,6 +4,7 @@ Dùng Docker Compose v2 từ thư mục này. `compose.yaml` là cấu hình ch�
 
 | File | Cách sử dụng |
 | --- | --- |
+| `VERSION` | Phiên bản mặc định của bộ cài. Script ghi phiên bản này vào `.env` khi chạy setup. Có thể đặt `DINNER_IMAGE_VERSION` trong terminal để chọn một bản khác đã phát hành. |
 | `compose.yaml` | Sửa service, tag image, DNS, healthcheck và job. Setup giữ nguyên file. |
 | `settings.env` | Tạo từ `settings.env.example`. Điền URL Supabase của 6 service, 2 URL migrator, CA và cổng. |
 | `services/<tên>.env` | Biến riêng của service bổ sung. Chỉ định qua `env_file` trong Compose. |

@@ -35,6 +35,18 @@ test('Auth verifies TLS through its URI; Operations uses its explicit TLS settin
 
 const manager = new URL('../deploy/manager/', import.meta.url);
 
+test('the installer and all release images use the short version documented for new installs', async () => {
+  const version = (await readFile(new URL('VERSION', manager), 'utf8')).trim();
+  assert.match(version, /^v\d+\.\d+$/);
+  const release = JSON.parse(await readFile(new URL('../../compose.release.yaml', manager), 'utf8'));
+  for (const [role, service] of Object.entries(release.services)) {
+    assert.ok(service.image.endsWith(`:${role}-${version}`), role);
+  }
+  assert.equal(release.services.setup.build.args.RELEASE_VERSION, version);
+  const instructions = await readFile(new URL('../../README.md', manager), 'utf8');
+  assert.ok(instructions.includes(`${release.services.setup.image} init`));
+});
+
 test('manager Compose contains only images, portable config paths and one network', t => {
   // Resolve YAML anchors with Compose, without reading runtime service credentials.
   const result = spawnSync('docker', ['compose', '--profile', '*', '-f', 'compose.yaml', 'config',

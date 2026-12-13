@@ -2,7 +2,7 @@ param([ValidateSet('up','setup','pull','status','logs','stop')][string]$Action='
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $imageRepository = if ($env:DINNER_IMAGE_REPOSITORY) { $env:DINNER_IMAGE_REPOSITORY } else { 'tientran05/dinnerdeserve' }
-$imageVersion = if ($env:DINNER_IMAGE_VERSION) { $env:DINNER_IMAGE_VERSION } else { '20261212.2' }
+$imageVersion = if ($env:DINNER_IMAGE_VERSION) { $env:DINNER_IMAGE_VERSION } else { (Get-Content -Raw -LiteralPath 'VERSION').Trim() }
 $setupImage = if ($env:DINNER_SETUP_IMAGE) { $env:DINNER_SETUP_IMAGE } else { "${imageRepository}:setup-${imageVersion}" }
 if (-not (Test-Path -LiteralPath 'settings.env')) {
     Copy-Item -LiteralPath 'settings.env.example' -Destination 'settings.env'

@@ -14,6 +14,7 @@
 !infrastructure/deploy/
 !infrastructure/deploy/manager/
 !infrastructure/deploy/manager/compose.yaml
+!infrastructure/deploy/manager/VERSION
 !infrastructure/deploy/manager/settings.env.example
 !infrastructure/deploy/manager/configure-supabase.mjs
 !infrastructure/deploy/manager/supabase.mjs

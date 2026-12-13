@@ -2,17 +2,17 @@ name: dinnerdeserve
 
 # Edit the image here once for both the service and its one-shot jobs.
 x-images:
-  auth: &img-auth "${DINNER_AUTH_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:auth-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  booking: &img-booking "${DINNER_BOOKING_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:booking-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  gateway: &img-gateway "${DINNER_GATEWAY_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:gateway-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  mailpit: &img-mailpit "${DINNER_MAILPIT_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:mailpit-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  notification: &img-notification "${DINNER_NOTIFICATION_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:notification-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  operations: &img-operations "${DINNER_OPERATIONS_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:operations-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  payment: &img-payment "${DINNER_PAYMENT_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:payment-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  rabbitmq: &img-rabbitmq "${DINNER_RABBITMQ_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:rabbitmq-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  setup: &img-setup "${DINNER_SETUP_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:setup-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  tracking: &img-tracking "${DINNER_TRACKING_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:tracking-${DINNER_IMAGE_VERSION:-20261212.2}}"
-  web: &img-web "${DINNER_WEB_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:web-${DINNER_IMAGE_VERSION:-20261212.2}}"
+  auth: &img-auth "${DINNER_AUTH_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:auth-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  booking: &img-booking "${DINNER_BOOKING_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:booking-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  gateway: &img-gateway "${DINNER_GATEWAY_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:gateway-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  mailpit: &img-mailpit "${DINNER_MAILPIT_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:mailpit-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  notification: &img-notification "${DINNER_NOTIFICATION_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:notification-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  operations: &img-operations "${DINNER_OPERATIONS_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:operations-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  payment: &img-payment "${DINNER_PAYMENT_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:payment-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  rabbitmq: &img-rabbitmq "${DINNER_RABBITMQ_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:rabbitmq-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  setup: &img-setup "${DINNER_SETUP_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:setup-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  tracking: &img-tracking "${DINNER_TRACKING_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:tracking-${DINNER_IMAGE_VERSION:?Run setup first}}"
+  web: &img-web "${DINNER_WEB_IMAGE:-${DINNER_IMAGE_REPOSITORY:-tientran05/dinnerdeserve}:web-${DINNER_IMAGE_VERSION:?Run setup first}}"
 
 networks:
   backend:

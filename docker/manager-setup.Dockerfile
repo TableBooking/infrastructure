@@ -7,6 +7,7 @@ COPY infrastructure/rabbitmq ./rabbitmq
 COPY infrastructure/.env.example ./.env.example
 # Never copy the whole deployment directory. A live checkout also contains keys and DB URLs.
 COPY infrastructure/deploy/manager/compose.yaml \
+     infrastructure/deploy/manager/VERSION \
      infrastructure/deploy/manager/settings.env.example \
      infrastructure/deploy/manager/configure-supabase.mjs \
      infrastructure/deploy/manager/supabase.mjs \
@@ -23,7 +24,9 @@ COPY tracking-service/package.json /bundle/tracking-service/package.json
 COPY notification-service/package.json /bundle/notification-service/package.json
 COPY Api-gateway/package.json /bundle/Api-gateway/package.json
 COPY web-client/package.json /bundle/web-client/package.json
-RUN ln -s /deploy/runtime ./generated \
+ARG RELEASE_VERSION
+RUN if [ -n "$RELEASE_VERSION" ]; then printf '%s\n' "$RELEASE_VERSION" > ./deploy/manager/VERSION; fi \
+    && ln -s /deploy/runtime ./generated \
     && ln -s /deploy/runtime/broker.env ./.env \
     && ln -s /deploy/runtime/auth-keys /bundle/auth-service/keys
 ENTRYPOINT ["node", "/bundle/infrastructure/scripts/manager-setup.mjs"]
