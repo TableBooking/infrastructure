@@ -57,7 +57,7 @@ async function configure() {
   for (const name of ['auth-private.pem', 'auth-public.pem']) await chmod(join(directory, 'runtime', 'auth-keys', name), 0o644);
   await writeFile(join(directory, '.env'), encode({
     DINNER_IMAGE_REPOSITORY: process.env.DINNER_IMAGE_REPOSITORY || 'tientran05/dinnerdeserve',
-    DINNER_IMAGE_VERSION: process.env.DINNER_IMAGE_VERSION || '20261212.1',
+    DINNER_IMAGE_VERSION: process.env.DINNER_IMAGE_VERSION || '20261212.2',
     PLATFORM_WEB_PORT: result.settings.PLATFORM_WEB_PORT,
     PLATFORM_GATEWAY_PORT: result.settings.PLATFORM_GATEWAY_PORT,
     PLATFORM_MAILPIT_PORT: result.settings.PLATFORM_MAILPIT_PORT,
@@ -67,9 +67,10 @@ async function configure() {
 }
 
 async function init() {
-  const source = fileURLToPath(new URL('../manager/', import.meta.url));
+  const source = fileURLToPath(new URL('../deploy/manager/', import.meta.url));
   await mkdir('/deploy', { recursive: true });
-  for (const name of ['compose.yaml', 'settings.env.example', 'run.ps1', 'run.sh', 'README.md']) {
+  for (const name of ['compose.yaml', 'settings.env.example', 'run.ps1', 'run.sh', 'README.md',
+    'configure-supabase.mjs', 'supabase.mjs', '.gitignore']) {
     await copyFile(join(source, name), join('/deploy', name), 1).catch(error => {
       if (error.code !== 'EEXIST') throw error;
     });

@@ -85,6 +85,30 @@ export function serviceDatabaseEnvironment(settings, role, localDatabases = fals
   return databaseEnvironment(settings, role);
 }
 
+// settings.env is editable input. Only fill missing defaults, never serialize
+// the whole file or replace existing credentials/comments during a rebuild.
+export function fillSettings(original, settings) {
+  const current = parseEnv(original);
+  const newline = original.includes('\r\n') ? '\r\n' : '\n';
+  let text = original;
+  for (const [key, value] of Object.entries(settings)) {
+    if (current[key] || !value) continue;
+    if (!/^[A-Z][A-Z0-9_]*$/.test(key) || /[\r\n']/.test(value)) throw new Error('Invalid generated setting');
+    if (Object.hasOwn(current, key)) {
+      const blank = new RegExp(`^([ \\t]*(?:export[ \\t]+)?${key}[ \\t]*=)[ \\t]*?(?:''|"")?([ \\t]*(?:#[^\\r\\n]*)?)$`, 'gm');
+      text = text.replace(blank, (_, prefix, suffix) => prefix + "'" + value + "'" + suffix);
+    } else {
+      if (text && !text.endsWith('\n')) text += newline;
+      text += `${key}='${value}'${newline}`;
+    }
+  }
+  const merged = parseEnv(text);
+  for (const [key, value] of Object.entries(settings)) {
+    if (merged[key] !== value) throw new Error(`Check ${key} in settings.env`);
+  }
+  return text;
+}
+
 export async function preparePlatform({ localDatabases = false, environmentDirectory = platformDirectory } = {}) {
   if (localDatabases && resolve(environmentDirectory) === resolve(platformDirectory)) {
     throw new Error('Local test databases require a separate environment directory; the main platform uses Supabase only');
@@ -93,15 +117,16 @@ export async function preparePlatform({ localDatabases = false, environmentDirec
     if (!existsSync(join(workspace, repo, 'package.json'))) throw new Error(`Missing sibling repository: ${repo}`);
   }
   const settingsPath = join(environmentDirectory, 'settings.env');
-  const settings = parseEnv(await readFile(settingsPath, 'utf8').catch(error => {
+  const original = await readFile(settingsPath, 'utf8').catch(error => {
     if (error.code === 'ENOENT') return '';
     throw error;
-  }));
+  });
+  const settings = parseEnv(original);
   // Validate remote connections before replacing any generated runtime configuration.
   if (!localDatabases) {
     validateDatabaseSettings(settings);
   }
-  const broker = await prepareEnvironment();
+  const broker = await prepareEnvironment(root, { exportConnections: !localDatabases });
   await mkdir(environmentDirectory, { recursive: true, mode: 0o700 });
   const generatedSecrets = ['BOOTSTRAP_MANAGER_PASSWORD'];
   if (localDatabases) generatedSecrets.push('POSTGRES_PASSWORD', 'AUTH_DB_PASSWORD', 'BOOKING_DB_PASSWORD', 'OPERATIONS_DB_PASSWORD', 'PAYMENT_DB_PASSWORD',
@@ -131,7 +156,8 @@ export async function preparePlatform({ localDatabases = false, environmentDirec
     }).join('\n') + '\n';
     await writeFile(join(environmentDirectory, name), content, { mode: 0o600 });
   };
-  await writeEnv('settings.env', settings);
+  const updated = fillSettings(original, settings);
+  if (updated !== original) await writeFile(settingsPath, updated, { mode: 0o600 });
   const keys = await prepareAuthKeys();
   const tls = localDatabases ? await prepareDatabaseTls(join(environmentDirectory, 'pki')) : undefined;
   const { databaseCa, npmCa } = createCaBundles();

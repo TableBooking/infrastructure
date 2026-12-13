@@ -7,26 +7,24 @@ Thư mục này chứa bộ chạy toàn hệ thống từ Docker Hub dành cho 
 | Cần chuẩn bị | Chi tiết |
 | --- | --- |
 | Docker | Docker Desktop/Engine có Compose v2 và lệnh `up --wait`. Trên Windows, bật Linux containers. Bản image hiện tại dành cho Linux `amd64`. |
-| Bộ cấu hình manager | Thư mục [manager/](manager/), hoặc giải nén `dinnerdeserve-manager-20261212.1.zip` do người phát hành cung cấp. |
+| Bộ cấu hình manager | Dùng [deploy/manager/](deploy/manager/README.md) để quản lý image, network và thêm service. |
 | 6 URL PostgreSQL Supabase và 2 URI migrator | Sáu service dùng Supabase; Tracking và Notification có login migrator riêng. Mỗi URI chứa username, password và database. |
 | Chứng chỉ CA của database | Nhận file CA từ người phụ trách hoặc tải trong Supabase Database Settings nếu project cần CA riêng. Môi trường hiện tại đã cấu hình CA để xác minh TLS. |
 
-Các image được kéo từ [tientran05/dinnerdeserve trên Docker Hub](https://hub.docker.com/r/tientran05/dinnerdeserve/tags), với tag dạng `auth-20261212.1`, `operations-20261212.1`, `web-20261212.1` và tương tự cho các thành phần còn lại.
+Các image được kéo từ [tientran05/dinnerdeserve trên Docker Hub](https://hub.docker.com/r/tientran05/dinnerdeserve/tags), với tag dạng `auth-20261212.2`, `operations-20261212.2`, `web-20261212.2` và tương tự cho các thành phần còn lại.
 
 ### 1. Lấy bộ cấu hình
 
 Nếu đã có repository này, mở PowerShell tại `infrastructure` rồi chuyển vào:
 
 ```powershell
-cd manager
+Set-Location deploy/manager
 ```
 
-Nếu nhận file ZIP, giải nén rồi mở PowerShell ngay trong thư mục chứa `compose.yaml`, `run.ps1` và `settings.env.example`.
-
-Cũng có thể lấy bộ cấu hình trực tiếp từ image. Tạo một thư mục trống, mở PowerShell trong đó rồi chạy:
+Nếu chỉ dùng Docker Hub, chạy lệnh sau trong một thư mục trống để lấy bộ triển khai. `init` giữ nguyên file đã có. Xem [cách cấu hình SePay và webhook qua Gateway](deploy/manager/README.md#thanh-toán-sepay).
 
 ```powershell
-docker run --rm --mount "type=bind,source=${PWD},target=/deploy" tientran05/dinnerdeserve:setup-20261212.1 init
+docker run --rm --mount "type=bind,source=${PWD},target=/deploy" tientran05/dinnerdeserve:setup-20261212.2 init
 ```
 
 ### 2. Điền các URL Supabase
@@ -113,7 +111,7 @@ docker compose stop
 
 Nếu đổi URL, CA hoặc cổng, sửa `settings.env` rồi chạy lại `run.ps1`/`run.sh` để sinh cấu hình mới.
 
-**Chỉ chỉnh `manager/settings.env`; setup không ghi đè file này.** Giữ `manager/runtime/` để bảo toàn khóa và mật khẩu đã sinh. `infrastructure/generated/` phục vụ build/phát hành và công cụ source cũ, không phải nơi cấu hình manager. Bộ ZIP và image không chứa URL hay mật khẩu Supabase thật. Xem thêm [hướng dẫn manager](manager/README.md).
+Sửa image và service trong `deploy/manager/compose.yaml`, kết nối Supabase trong `deploy/manager/settings.env`. Setup giữ nguyên hai file này. Giữ `deploy/manager/runtime/` để bảo toàn khóa và mật khẩu đã sinh. Xem [cách thêm service và build riêng Gateway](deploy/manager/README.md).
 
 ## Công cụ phát triển từ source và RabbitMQ
 

@@ -5,7 +5,15 @@ COPY infrastructure/scripts ./scripts
 COPY infrastructure/config ./config
 COPY infrastructure/rabbitmq ./rabbitmq
 COPY infrastructure/.env.example ./.env.example
-COPY infrastructure/manager ./manager
+# Never copy the whole deployment directory. A live checkout also contains keys and DB URLs.
+COPY infrastructure/deploy/manager/compose.yaml \
+     infrastructure/deploy/manager/settings.env.example \
+     infrastructure/deploy/manager/configure-supabase.mjs \
+     infrastructure/deploy/manager/supabase.mjs \
+     infrastructure/deploy/manager/run.ps1 \
+     infrastructure/deploy/manager/run.sh \
+     infrastructure/deploy/manager/README.md \
+     infrastructure/deploy/manager/.gitignore ./deploy/manager/
 COPY auth-service/package.json /bundle/auth-service/package.json
 COPY auth-service/scripts/generate-keys.mjs /bundle/auth-service/scripts/generate-keys.mjs
 COPY booking-service/package.json /bundle/booking-service/package.json

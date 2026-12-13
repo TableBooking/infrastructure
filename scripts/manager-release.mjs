@@ -5,7 +5,7 @@ import { createCaBundles } from './ca-bundles.mjs';
 const command = process.argv[2];
 if (!['build', 'push'].includes(command)) throw new Error('Use manager-release.mjs build|push');
 const repository = process.env.DINNER_IMAGE_REPOSITORY || 'tientran05/dinnerdeserve';
-const version = process.env.DINNER_IMAGE_VERSION || '20261212.1';
+const version = process.env.DINNER_IMAGE_VERSION || '20261212.2';
 if (!/^[a-z0-9][a-z0-9_.-]*\/[a-z0-9][a-z0-9_.-]*$/.test(repository) || !/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,70}$/.test(version)) {
   throw new Error('Invalid image repository or release version');
 }

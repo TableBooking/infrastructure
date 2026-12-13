@@ -2,7 +2,7 @@
   "name": "dinnerdeserve-release",
   "services": {
     "auth": {
-      "image": "tientran05/dinnerdeserve:auth-20261212.1",
+      "image": "tientran05/dinnerdeserve:auth-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/service.Dockerfile",
@@ -15,7 +15,7 @@
       }
     },
     "operations": {
-      "image": "tientran05/dinnerdeserve:operations-20261212.1",
+      "image": "tientran05/dinnerdeserve:operations-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/service.Dockerfile",
@@ -28,7 +28,7 @@
       }
     },
     "booking": {
-      "image": "tientran05/dinnerdeserve:booking-20261212.1",
+      "image": "tientran05/dinnerdeserve:booking-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/service.Dockerfile",
@@ -41,7 +41,7 @@
       }
     },
     "payment": {
-      "image": "tientran05/dinnerdeserve:payment-20261212.1",
+      "image": "tientran05/dinnerdeserve:payment-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/service.Dockerfile",
@@ -54,7 +54,7 @@
       }
     },
     "tracking": {
-      "image": "tientran05/dinnerdeserve:tracking-20261212.1",
+      "image": "tientran05/dinnerdeserve:tracking-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/service.Dockerfile",
@@ -67,7 +67,7 @@
       }
     },
     "notification": {
-      "image": "tientran05/dinnerdeserve:notification-20261212.1",
+      "image": "tientran05/dinnerdeserve:notification-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/service.Dockerfile",
@@ -80,7 +80,7 @@
       }
     },
     "gateway": {
-      "image": "tientran05/dinnerdeserve:gateway-20261212.1",
+      "image": "tientran05/dinnerdeserve:gateway-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/service.Dockerfile",
@@ -93,7 +93,7 @@
       }
     },
     "web": {
-      "image": "tientran05/dinnerdeserve:web-20261212.1",
+      "image": "tientran05/dinnerdeserve:web-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/web.Dockerfile",
@@ -106,28 +106,28 @@
       }
     },
     "setup": {
-      "image": "tientran05/dinnerdeserve:setup-20261212.1",
+      "image": "tientran05/dinnerdeserve:setup-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/manager-setup.Dockerfile"
       }
     },
     "postgres": {
-      "image": "tientran05/dinnerdeserve:postgres-20261212.1",
+      "image": "tientran05/dinnerdeserve:postgres-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/manager-postgres.Dockerfile"
       }
     },
     "rabbitmq": {
-      "image": "tientran05/dinnerdeserve:rabbitmq-20261212.1",
+      "image": "tientran05/dinnerdeserve:rabbitmq-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/manager-rabbitmq.Dockerfile"
       }
     },
     "mailpit": {
-      "image": "tientran05/dinnerdeserve:mailpit-20261212.1",
+      "image": "tientran05/dinnerdeserve:mailpit-20261212.2",
       "build": {
         "context": "..",
         "dockerfile": "infrastructure/docker/manager-mailpit.Dockerfile"

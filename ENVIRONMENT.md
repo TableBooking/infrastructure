@@ -35,6 +35,6 @@ Bộ Compose chính không tạo container PostgreSQL. Database, volume và env 
 
 `payment-test:up` là bộ kiểm thử tách biệt, dùng overlay `compose.test-databases.yaml` và env trong `generated/payment-e2e/platform/`; không dùng database Supabase thật hoặc ghi đè runtime của platform chính. Không dùng overlay này khi chạy ứng dụng.
 
-Gói manager từ image setup nằm trong `manager/`; bản ZIP đã cập nhật nằm trong `deploy/manager/`. Cả hai dùng `settings.env` với cùng sáu URI và hai URI migrator. Chạy `run.ps1`/`run.sh` sau khi điền đủ; không gửi file này hoặc thư mục `runtime/` cho người khác.
+Dùng [deploy/manager](deploy/manager/README.md) để chạy bằng image. Khai báo image và service trong `compose.yaml`, điền sáu URI và hai URI migrator trong `settings.env`, rồi chạy `run.ps1` hoặc `run.sh`. Giữ riêng `settings.env`, `services/*.env` và `runtime/`. Khi chạy từ source, `platform:setup` giữ giá trị và ghi chú trong `generated/platform/settings.env`, bổ sung mặc định còn thiếu và sinh lại các file runtime của service.
 
 CA cho database và npm build được tạo riêng: `build-ca.pem` giữ trust store của kết nối database, `npm-ca.pem` chỉ bổ sung các CA cần thiết ngoài trust store của Node trong image. Bundle npm vượt giới hạn BuildKit sẽ báo lỗi, không cắt bớt certificate hoặc tắt xác minh TLS.

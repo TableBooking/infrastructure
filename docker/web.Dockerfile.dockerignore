@@ -21,3 +21,8 @@
 **/test
 **/docs
 **/README.md
+**/*.env
+**/.local-archive
+**/runtime
+**/*.zip
+**/.npmrc

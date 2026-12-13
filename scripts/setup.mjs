@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
 import { connectionUrl, isMainModule, roles, root, validateConfig } from './config.mjs';
 
-export async function prepareEnvironment(directory = root) {
+export async function prepareEnvironment(directory = root, { exportConnections = true } = {}) {
   const target = new URL('.env', directory);
   let original;
   try { original = await readFile(target, 'utf8'); } catch (error) {
@@ -24,6 +24,7 @@ export async function prepareEnvironment(directory = root) {
   if (content !== original || !(await readFile(target).catch(() => undefined))) {
     await writeFile(target, content, { mode: 0o600 });
   }
+  if (!exportConnections) return config;
   await mkdir(new URL('generated/', directory), { recursive: true, mode: 0o700 });
   for (const role of roles) {
     for (const docker of [false, true]) {
